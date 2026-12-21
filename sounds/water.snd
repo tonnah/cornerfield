@@ -1,0 +1,19 @@
+// A can tipped over leaves and soil
+length .8
+loud -27
+room .2 wet .12 dark .5
+
+layer pour
+  air gust .5
+  band 2600 q .7
+  env 0>1@.2>.8@.6>0
+layer drops
+  grains 70 size 5 hard .35
+  band 1500~300 q 1.5
+  env 0>1@.25>.7@.7>0
+layer blub
+  tone 420>700
+  env 0>1@.2>0
+  for .06
+  times 6 every .1 late .4 softer .9
+  gain .35

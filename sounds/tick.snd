@@ -1,0 +1,8 @@
+// A fingertip on a small wooden lid
+length .15
+loud -31
+room .1 wet .08 dark .5
+
+layer tap
+  hit hard .35
+  body wood size .16~.01 ring .3

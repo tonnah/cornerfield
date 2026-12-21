@@ -1,0 +1,378 @@
+{
+ "size": [
+  64,
+  96
+ ],
+ "fps": 6,
+ "frames": 16,
+ "out": "../assets/tree.png",
+ "layers": [
+  {
+   "name": "trunk",
+   "image": "parts/trunk.png"
+  },
+  {
+   "name": "back",
+   "image": "parts/back.png",
+   "joint": [
+    30.5,
+    60.5
+   ]
+  },
+  {
+   "name": "mid",
+   "image": "parts/mid.png",
+   "joint": [
+    30.5,
+    60.5
+   ]
+  },
+  {
+   "name": "front",
+   "image": "parts/front.png",
+   "joint": [
+    30.5,
+    60.5
+   ]
+  }
+ ],
+ "clips": [],
+ "keys": [
+  {
+   "frame": 0,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     -1,
+     0
+    ],
+    "front": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 1,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 2,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     -1,
+     -1
+    ]
+   }
+  },
+  {
+   "frame": 3,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     1,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     -1
+    ]
+   }
+  },
+  {
+   "frame": 4,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     1,
+     0
+    ],
+    "mid": [
+     0,
+     1,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     -1
+    ]
+   }
+  },
+  {
+   "frame": 5,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     1,
+     0
+    ],
+    "mid": [
+     0,
+     1,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 6,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     1,
+     0
+    ],
+    "front": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 7,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     1,
+     0
+    ],
+    "front": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 8,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     1,
+     0
+    ],
+    "front": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 9,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 10,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "frame": 11,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     -1,
+     0
+    ],
+    "mid": [
+     0,
+     0,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "frame": 12,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     -1,
+     0
+    ],
+    "mid": [
+     0,
+     -1,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "frame": 13,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     -1,
+     0
+    ],
+    "mid": [
+     0,
+     -1,
+     0
+    ],
+    "front": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 14,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     -1,
+     0
+    ],
+    "front": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "frame": 15,
+   "ease": "Hold",
+   "turns": {
+    "back": [
+     0,
+     0,
+     0
+    ],
+    "mid": [
+     0,
+     -1,
+     0
+    ],
+    "front": [
+     0,
+     -1,
+     0
+    ]
+   }
+  }
+ ]
+}

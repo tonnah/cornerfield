@@ -1,0 +1,18 @@
+// A stalk snaps and leaves brush past
+length .4
+loud -24
+room .15 wet .1 dark .4
+
+layer snap
+  hit hard .55
+  body wood size .12~.02 ring .25
+layer leaves
+  grains 260 size 5 hard .4
+  band 3200 q .6
+  env 0>1@.2>0
+  gain .5
+layer up
+  hit hard .3
+  string 520~20 ring .25 bright .3
+  at .05
+  gain .4

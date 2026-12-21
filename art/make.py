@@ -1,0 +1,55 @@
+"""Draws every part of Cornerfield, writes a Tessera scene for each picture and has Tessera build them into ../assets.
+    python make.py            all of it
+The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
+import json, os, subprocess, sys
+import crops, world
+from kit import strip
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+TESSERA = '../../tessera/target/release/tessera.exe'
+os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
+
+def save(name, im): im.save(f'parts/{name}.png'); return f'parts/{name}.png'
+
+def scene(name, size, frames, layers, clips=(), keys=(), fps=10, **more):
+    s = {'size': size, 'fps': fps, 'frames': frames, 'out': f'../assets/{name}.png', 'layers': layers, 'clips': list(clips), 'keys': list(keys), **more}
+    json.dump(s, open(f'{name}.json', 'w'), indent=1)
+    r = subprocess.run([TESSERA, '--build', f'{name}.json'] + (['--force'] if '--force' in sys.argv else []), capture_output=True, text=True, encoding='utf-8')
+    print(f'{name:12}', 'ok' if r.returncode == 0 else 'FAILED\n' + r.stdout + r.stderr)
+    return r
+
+def frames(name, ims, clips=(), fps=10, **more):
+    if len(ims) == 1: ims = ims * 2         # Tessera leaves no mark in a still, and then won't build over it again
+    return scene(name, list(ims[0].size), len(ims), [{'name': name, 'strip': save(name, strip(ims))}], clips, fps=fps, **more)
+
+def split(sheet, w): return [sheet.crop((x, 0, x + w, sheet.height)) for x in range(0, sheet.width, w)]
+
+AGES = ['sprout', 'small', 'half', 'nearly', 'ripe']
+for f in crops.CROPS:
+    frames(f.__name__, split(crops.sheet(f), 24), [{'name': n, 'from': i, 'to': i} for i, n in enumerate(AGES)])
+frames('produce', split(crops.icons(), 14))
+
+base, water, reeds = world.pond()
+scene('island', [240, 176], 8, [
+    {'name': 'earth', 'image': save('earth', world.island())}, {'name': 'hedge', 'image': save('hedge', world.hedge())},
+    {'name': 'shore', 'image': save('shore', base)}, {'name': 'water', 'strip': save('water', strip(water))}, {'name': 'reeds', 'image': save('reeds', reeds)}], fps=6)
+
+names = ['trunk', 'back', 'mid', 'front']
+sway = lambda f, a, late: round(a * __import__('math').sin((f - late) / 16 * 6.2832))
+scene('tree', [64, 96], 16, [{'name': n, 'image': save(n, im), **({'joint': [30.5, 60.5]} if n != 'trunk' else {})} for n, im in zip(names, world.tree())],
+      keys=[{'frame': f, 'ease': 'Hold', 'turns': {'back': [0, sway(f, .6, 0), 0], 'mid': [0, sway(f, .8, 2), 0], 'front': [0, sway(f, 1.2, 4), sway(f, .6, 7)]}} for f in range(16)], fps=6)
+
+tower, blades = world.mill()
+scene('mill', [56, 80], 12, [{'name': 'tower', 'image': save('tower', tower)}, {'name': 'blades', 'image': save('blades', blades), 'joint': [28.5, 22.5]}],
+      keys=[{'frame': f, 'ease': 'Hold', 'turns': {'blades': [f * 7.5]}} for f in range(12)], fps=12)
+
+frames('stall', [world.stall()])
+frames('bed', [world.bed(l, w) for l in range(5) for w in (0, 1)])
+frames('mulch', [world.mulch(l) for l in range(1, 5)])
+frames('compost', [world.compost(l) for l in range(1, 5)])
+frames('wild', [world.wild(v) for v in range(3)])
+frames('sprinkler', [world.sprinkler(f) for f in range(4)], fps=10)
+frames('cloud', [world.cloud()])
+frames('hen', world.hen(), [{'name': 'idle', 'from': 0, 'to': 0}, {'name': 'walk', 'from': 1, 'to': 4}, {'name': 'peck', 'from': 5, 'to': 6}], fps=7)
+frames('butterfly', [world.butterfly(f) for f in range(3)], [{'name': 'fly', 'from': 0, 'to': 2, 'mode': 'PingPong'}], fps=14)
+frames('can', [world.can()])
+frames('icons', world.icons())

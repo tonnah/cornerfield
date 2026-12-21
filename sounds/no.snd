@@ -1,0 +1,10 @@
+// Knuckles on an empty box
+length .3
+loud -28
+room .15 wet .1 dark .7
+
+layer knock
+  hit hard .15
+  body wood size .6 ring .35
+  low 900
+  times 2 every .09 softer .8

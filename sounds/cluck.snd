@@ -1,0 +1,17 @@
+// A hen, surprised but not offended
+length .5
+loud -25
+room .15 wet .1 dark .4
+
+layer buk
+  voice 420>560@.3>360 rough .35 breath .2 growl .15
+  mouth o>a size .35
+  env 0>1@.15>0
+  for .09
+  times 2 every .13
+layer gawk
+  voice 480>690@.4>430 rough .35 breath .2 growl .2
+  mouth a>e size .35
+  env 0>1@.2>.7@.6>0
+  at .27
+  for .2

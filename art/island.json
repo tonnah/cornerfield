@@ -1,0 +1,33 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 6,
+ "frames": 8,
+ "out": "../assets/island.png",
+ "layers": [
+  {
+   "name": "earth",
+   "image": "parts/earth.png"
+  },
+  {
+   "name": "hedge",
+   "image": "parts/hedge.png"
+  },
+  {
+   "name": "shore",
+   "image": "parts/shore.png"
+  },
+  {
+   "name": "water",
+   "strip": "parts/water.png"
+  },
+  {
+   "name": "reeds",
+   "image": "parts/reeds.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -1,0 +1,21 @@
+// A spade through turf, and the clod turned over
+length .7
+loud -23
+room .2 wet .1 dark .6
+
+layer blade
+  scrape 240 grit .7
+  band 1800 q .7
+  for .2
+  env 0>1@.4>0
+layer clod
+  hit hard .1
+  body skin size .7 ring .3
+  low 500
+  at .22
+layer crumbs
+  grains 130 size 5 hard .3
+  low 1800
+  env .8>0
+  at .24
+  gain .6

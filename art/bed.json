@@ -1,0 +1,17 @@
+{
+ "size": [
+  24,
+  17
+ ],
+ "fps": 10,
+ "frames": 10,
+ "out": "../assets/bed.png",
+ "layers": [
+  {
+   "name": "bed",
+   "strip": "parts/bed.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

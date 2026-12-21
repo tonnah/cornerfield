@@ -1,0 +1,16 @@
+// A sprinkler starting up and ticking round
+length 2.8
+loud -34
+room .25 wet .12 dark .5
+
+layer hiss
+  air gust .35
+  band 4200 q .6
+  env 0>1@.12>.9@.8>0
+  wobble 6 deep .4
+layer tick
+  hit hard .45
+  body metal size .12 ring .15
+  low 3500
+  times 14 every .18 late .15
+  gain .35

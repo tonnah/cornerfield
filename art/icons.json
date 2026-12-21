@@ -1,0 +1,17 @@
+{
+ "size": [
+  16,
+  16
+ ],
+ "fps": 10,
+ "frames": 12,
+ "out": "../assets/icons.png",
+ "layers": [
+  {
+   "name": "icons",
+   "strip": "parts/icons.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

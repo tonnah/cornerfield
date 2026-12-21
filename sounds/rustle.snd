@@ -1,0 +1,14 @@
+// A hand through leaves
+length .35
+loud -34
+room .15 wet .1 dark .4
+
+layer leaves
+  grains 190~40 size 6 hard .4
+  band 3600~500 q .7
+  env 0>1@.35>0
+layer air
+  air gust .4
+  band 2400 q .6
+  env 0>.5@.4>0
+  gain .5

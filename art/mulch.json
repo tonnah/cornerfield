@@ -1,0 +1,17 @@
+{
+ "size": [
+  24,
+  17
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/mulch.png",
+ "layers": [
+  {
+   "name": "mulch",
+   "strip": "parts/mulch.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -1,0 +1,17 @@
+{
+ "size": [
+  72,
+  28
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/cloud.png",
+ "layers": [
+  {
+   "name": "cloud",
+   "strip": "parts/cloud.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

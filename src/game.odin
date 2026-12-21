@@ -1,0 +1,609 @@
+// The rules. Nothing here calls raylib's procedures, so it all runs under `odin test`.
+package cornerfield
+
+import "core:math"
+import "core:math/rand"
+import goom "../../goomengine/goom"
+import rl "vendor:raylib"
+
+W :: 240
+H :: 176
+
+// ---------------------------------------------------------------- numbers to balance with
+
+Crop :: struct {
+	name:  string,
+	seed:  int, // coins to plant one
+	sells: int,
+	secs:  f32, // to grow, in plain soil that is kept wet
+	open:  int, // coins to get the seeds at all
+}
+
+CROPS := [8]Crop {
+	{"Radish", 0, 2, 20, 0},
+	{"Carrot", 3, 9, 45, 25},
+	{"Tomato", 8, 24, 90, 120},
+	{"Corn", 20, 60, 180, 450},
+	{"Strawberry", 45, 140, 300, 1500},
+	{"Pumpkin", 110, 360, 600, 5000},
+	{"Sunflower", 260, 880, 1080, 16000},
+	{"Moonflower", 650, 2300, 1800, 50000},
+}
+
+Upgrade :: enum {
+	Tilth,
+	Mulch,
+	Compost,
+	Can,
+	Pump,
+	Sprinkler, // bought one at a time and put somewhere
+}
+
+Upgrade_Info :: struct {
+	name:   string,
+	says:   string,
+	prices: []int,
+}
+
+UPGRADES := [Upgrade]Upgrade_Info {
+	.Tilth     = {"Deep soil", "Grows faster", {40, 300, 2500, 18000}},
+	.Mulch     = {"Straw", "Stays wet longer", {30, 220, 1800, 14000}},
+	.Compost   = {"Compost", "Double harvests", {60, 450, 3500, 25000}},
+	.Can       = {"Watering can", "Reaches further", {50, 600, 6000}},
+	.Pump      = {"Wind pump", "Sprinklers run often", {400, 2500, 12000, 50000}},
+	.Sprinkler = {"Sprinkler", "Waters four beds", {80, 150, 290, 550, 1050, 2000, 3800, 7200}},
+}
+
+GROWS := [5]f32{1, 1.25, 1.5, 1.8, 2.2} // by Tilth
+KEEPS := [5]f32{1, 1.4, 1.9, 2.6, 3.5} // by Mulch: times DRY_SECS
+TWICE := [5]f32{0, .1, .2, .35, .5} // by Compost: chance of a second one
+EVERY := [5]f32{40, 28, 20, 13, 8} // by Pump: seconds between sprinklings
+DRY_SECS :: 40
+SPRAY_SECS :: 3
+SPRAY_WETS :: .2 // a second
+RAIN_SECS :: 20
+LAND := [15]int{0, 0, 0, 0, 0, 0, 15, 26, 46, 80, 140, 250, 430, 750, 1300} // the nth bed; six are there from the start
+AWAY_MOST :: 8 * 3600 // seconds the farm goes on growing while the game is shut
+
+// ---------------------------------------------------------------- places (art/world.py draws them there)
+
+COLS, ROWS :: 5, 3
+PLOTS :: COLS * ROWS
+SPOTS :: (COLS - 1) * (ROWS - 1)
+BED :: rl.Vector2{24, 17}
+BEDS_AT :: rl.Vector2{62, 90}
+LIP :: 145
+STALL :: rl.Rectangle{189, 99, 48, 45}
+SIGN :: rl.Rectangle{6, 151, 50, 19}
+PANEL :: rl.Rectangle{34, 2, 172, 74}
+HEN_Y :: 144
+
+plot_rect :: proc(i: int) -> rl.Rectangle {
+	return {BEDS_AT.x + f32(i % COLS) * BED.x, BEDS_AT.y + f32(i / COLS) * BED.y, BED.x, BED.y}
+}
+plot_middle :: proc(i: int) -> rl.Vector2 {
+	r := plot_rect(i)
+	return {r.x + r.width / 2, r.y + r.height / 2}
+}
+spot_at :: proc(i: int) -> rl.Vector2 {
+	return BEDS_AT + {f32(i % (COLS - 1) + 1) * BED.x, f32(i / (COLS - 1) + 1) * BED.y}
+}
+spot_rect :: proc(i: int) -> rl.Rectangle {
+	p := spot_at(i)
+	return {p.x - 9, p.y - 8, 18, 14}
+}
+// The four beds round a sprinkler's spot.
+spot_plots :: proc(i: int) -> [4]int {
+	a := i / (COLS - 1) * COLS + i % (COLS - 1)
+	return {a, a + 1, a + COLS, a + COLS + 1}
+}
+pouch_rect :: proc(i: int) -> rl.Rectangle {return {61 + f32(i) * 21.5, 150, 20, 23}}
+card_rect :: proc(u: Upgrade) -> rl.Rectangle {return {39 + f32(int(u)) * 25, 7, 24, 41}}
+
+Setting :: enum {
+	Size,
+	Sound,
+	Pin,
+	Off,
+}
+setting_rect :: proc(s: Setting) -> rl.Rectangle {return {190, 6 + f32(int(s)) * 16, 13, 14}}
+
+// ---------------------------------------------------------------- state
+
+Plot :: struct {
+	open: bool,
+	crop: int, // -1: nothing
+	grow: f32, // 0..1, 1 is ripe
+	wet:  f32, // 0..1
+}
+
+// What is kept between sessions, as JSON.
+Farm :: struct {
+	version:   int,
+	coins:     int,
+	seeds:     [8]bool, // which can be planted
+	seed:      int, // in hand
+	up:        [6]int, // by Upgrade; for sprinklers how many
+	plots:     [PLOTS]Plot,
+	spots:     [SPOTS]bool, // sprinklers
+	spray:     f32, // seconds until the next sprinkling is over
+	picked:    [8]int,
+	seen:      i64, // when it was last saved, seconds since 1970
+	corner:    int,
+	scale:     int,
+	quiet:     bool,
+	unpinned:  bool,
+}
+
+Snd :: enum {
+	Plant,
+	Water,
+	Pick,
+	Coin,
+	Buy,
+	No,
+	Dig,
+	Rustle,
+	Spray,
+	Cluck,
+	Tick,
+}
+
+Hold :: enum {
+	None,
+	Plant,
+	Water,
+	Pick,
+	Window, // the island itself is being moved
+}
+
+Flyer :: struct {
+	crop: int,
+	from: rl.Vector2,
+	t:    f32, // 0..1; negative waits
+	pay:  int,
+}
+
+Pour :: struct {
+	at: rl.Vector2,
+	t:  f32,
+}
+
+Hen :: struct {
+	x, to: f32,
+	left:  bool,
+	peck:  f32, // seconds left of it
+	rest:  f32,
+	hop:   f32, // 1..0
+	p:     goom.Player,
+}
+
+Game :: struct {
+	farm:    Farm,
+	input:   goom.Input,
+	fx:      goom.Fx,
+	sounds:  goom.Sfx_Queue,
+	time:    f32,
+	hour:    f32, // of the real day; main sets it
+	shop:    f32, // how far the panel is open
+	open:    bool,
+	placing: bool, // a sprinkler is in hand
+	hold:    Hold,
+	due:     int, // coins still flying to the sign: paid already, not counted there yet
+	clink:   f32, // the sign's bounce, 1..0
+	shy:     f32, // the sign's shake when there isn't enough, 1..0
+	near:    f32, // seconds since the mouse was here, counting down: nothing makes a noise by itself when it's 0
+	pop:     [PLOTS]f32, // squash, 1..0
+	rustle:  [PLOTS]f32,
+	damp:    [PLOTS]f32, // wetness as shown: soaks in
+	flyers:  [32]Flyer,
+	pours:   [6]Pour,
+	rain:    f32, // seconds left of it
+	dry_for: f32, // seconds until the next
+	hen:     Hen,
+	mill:    f32, // turns of the sails
+	quit:    bool,
+	placed:  bool, // corner or size have changed: main sees to the window
+	dirty:   bool, // worth saving now
+}
+
+farm_new :: proc() -> (f: Farm) {
+	f.version = 1
+	f.coins = 0
+	f.seeds[0] = true
+	f.scale = 2
+	for &p, i in f.plots do p = {crop = -1, open = i / COLS < 2 && i % COLS >= 1 && i % COLS <= 3}
+	f.spray = EVERY[0]
+	return
+}
+
+// Makes a farm out of a file that may be old, or tampered with, safe to play.
+farm_mend :: proc(f: ^Farm) {
+	f.coins = max(f.coins, 0)
+	f.seeds[0] = true
+	f.seed = clamp(f.seed, 0, len(CROPS) - 1)
+	if !f.seeds[f.seed] do f.seed = 0
+	for u in Upgrade do f.up[int(u)] = clamp(f.up[int(u)], 0, len(UPGRADES[u].prices))
+	n := 0
+	for s in f.spots do n += int(s)
+	f.up[int(Upgrade.Sprinkler)] = n
+	for &p in f.plots {
+		if p.crop < -1 || p.crop >= len(CROPS) || !p.open do p.crop = -1
+		p.grow, p.wet = clamp(p.grow, 0, 1), clamp(p.wet, 0, 1)
+	}
+	f.spray = clamp(f.spray, 0, EVERY[0] + SPRAY_SECS)
+	f.scale = clamp(f.scale, 1, 4)
+	f.corner = clamp(f.corner, 0, 3)
+}
+
+game_init :: proc(g: ^Game, f: Farm) {
+	g.farm = f
+	g.dry_for = 150 + rand.float32() * 200
+	g.hen = {x = 70, to = 120, rest = 2}
+	g.hour = 12
+	for p, i in f.plots do g.damp[i] = p.wet
+}
+
+level :: proc(f: ^Farm, u: Upgrade) -> int {return f.up[int(u)]}
+
+// What the next step of it costs; false if there is none.
+price :: proc(f: ^Farm, u: Upgrade) -> (int, bool) {
+	l := level(f, u)
+	if l >= len(UPGRADES[u].prices) do return 0, false
+	return UPGRADES[u].prices[l], true
+}
+
+land_price :: proc(f: ^Farm) -> int {
+	n := 0
+	for p in f.plots do n += int(p.open)
+	return LAND[min(n, len(LAND) - 1)]
+}
+
+ripe :: proc(p: Plot) -> bool {return p.crop >= 0 && p.grow >= 1}
+thirsty :: proc(p: Plot) -> bool {return p.crop >= 0 && p.grow < 1 && p.wet <= 0}
+spraying :: proc(f: ^Farm) -> bool {return f.up[int(Upgrade.Sprinkler)] > 0 && f.spray < SPRAY_SECS}
+
+// Can this spot take a sprinkler? Not where there is one, nor where it would only water meadow.
+spot_free :: proc(f: ^Farm, i: int) -> bool {
+	if f.spots[i] do return false
+	for p in spot_plots(i) do if f.plots[p].open do return true
+	return false
+}
+
+// Everything that happens by itself. Also run, a second at a time, for the time the game was shut.
+farm_step :: proc(f: ^Farm, dt: f32, raining := false) {
+	f.spray -= dt
+	if f.spray <= 0 do f.spray += EVERY[level(f, .Pump)] + SPRAY_SECS
+	gets: [PLOTS]bool
+	if spraying(f) do for on, i in f.spots do if on do for p in spot_plots(i) do gets[p] = true
+	for &p, i in f.plots {
+		if !p.open do continue
+		if p.crop >= 0 && p.wet > 0 do p.grow = min(p.grow + dt * GROWS[level(f, .Tilth)] / CROPS[p.crop].secs, 1)
+		p.wet = max(p.wet - dt / (DRY_SECS * KEEPS[level(f, .Mulch)]), 0)
+		if gets[i] do p.wet = min(p.wet + dt * SPRAY_WETS, 1)
+		if raining do p.wet = min(p.wet + dt * .3, 1)
+	}
+}
+
+farm_away :: proc(f: ^Farm, secs: i64) {
+	for _ in 0 ..< clamp(secs, 0, AWAY_MOST) do farm_step(f, 1)
+}
+
+// ---------------------------------------------------------------- a frame
+
+say :: proc(g: ^Game, s: Snd, pitch: f32 = 1, gain: f32 = 1, wait: f32 = 0) {
+	goom.sfx(&g.sounds, goom.Sound_Id(s), pitch, gain, wait = wait)
+}
+
+pay :: proc(g: ^Game, n: int) -> bool {
+	if g.farm.coins < n {
+		g.shy = 1
+		say(g, .No)
+		return false
+	}
+	g.farm.coins -= n
+	g.dirty = true
+	return true
+}
+
+update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
+	f := &g.farm
+	was := g.input.mouse
+	g.input = in_
+	g.time += dt
+	goom.fx_update(&g.fx, dt)
+	over := solid(g, in_.mouse)
+	g.near = over ? 8 : max(g.near - dt, 0)
+	g.shop = clamp(g.shop + (g.open ? dt : -dt) * 6, 0, 1)
+	g.clink = max(g.clink - dt * 5, 0)
+	g.shy = max(g.shy - dt * 3, 0)
+
+	sprayed := spraying(f)
+	farm_step(f, dt, g.rain > 0 && g.rain < RAIN_SECS - 3)
+	if spraying(f) && !sprayed && g.near > 0 do say(g, .Spray, gain = .5)
+	g.mill += dt * (.12 + .12 * f32(level(f, .Pump))) * (spraying(f) ? 1.6 : 1)
+
+	// a cloud comes by now and then
+	if g.rain > 0 {
+		g.rain = max(g.rain - dt, 0)
+	} else {
+		g.dry_for -= dt
+		if g.dry_for <= 0 {
+			g.rain = RAIN_SECS
+			g.dry_for = 280 + rand.float32() * 300
+		}
+	}
+
+	speed := (math.abs(in_.mouse.x - was.x) + math.abs(in_.mouse.y - was.y)) / max(dt, .001) // pixels a second
+	for i in 0 ..< PLOTS {
+		g.pop[i] = max(g.pop[i] - dt * 3.5, 0)
+		g.rustle[i] = max(g.rustle[i] - dt * 1.4, 0)
+		g.damp[i] = goom.approach(g.damp[i], f.plots[i].wet, 5, dt)
+		r := plot_rect(i)
+		r.y -= 8
+		if speed > 45 && speed < 2500 && f.plots[i].crop >= 0 && goom.point_in(in_.mouse, r) {
+			if g.rustle[i] < .2 && f.plots[i].grow > .4 do say(g, .Rustle, .9 + rand.float32() * .3, .35)
+			g.rustle[i] = 1
+		}
+	}
+	for &p in g.pours do p.t = max(p.t - dt * 1.7, 0)
+	for &y in g.flyers {
+		if y.pay == 0 do continue
+		y.t += dt * 1.7
+		if y.t < 1 do continue
+		g.due -= y.pay
+		y.pay = 0
+		g.clink = 1
+		say(g, .Coin, .95 + rand.float32() * .15, .7)
+	}
+	hen_step(g, dt)
+
+	if !in_.down && !in_.click do g.hold = .None
+	if in_.click do press(g, in_)
+	else if in_.down && g.hold != .None do carry_on(g, in_)
+	if in_.escape || in_.right {
+		g.placing = false
+		g.open = false
+	}
+}
+
+// Is there something of the farm under this point? Elsewhere clicks belong to the desktop.
+solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
+	in_oval :: proc(p, c: rl.Vector2, rx, ry: f32) -> bool {
+		d := (p - c) / {rx, ry}
+		return d.x * d.x + d.y * d.y < 1
+	}
+	if p.x < 1 || p.x >= W - 1 || p.y < 0 || p.y >= H do return false
+	if p.y >= 80 do return true
+	if g.open && goom.point_in(p, PANEL) do return true
+	if p.y >= 68 && p.x > 46 && p.x < 192 do return true
+	if in_oval(p, {31, 47}, 31, 31) do return true
+	return level(&g.farm, .Pump) > 0 && p.x > 195 && p.x < 224 && p.y > 28
+}
+
+// Is there a bed here with something to do? Then it comes before the hen in front of it.
+wants_hand :: proc(f: ^Farm, m: rl.Vector2) -> bool {
+	for p, i in f.plots do if p.open && goom.point_in(m, plot_rect(i)) do return p.crop < 0 || ripe(p) || p.wet < .5
+	return false
+}
+
+press :: proc(g: ^Game, in_: goom.Input) {
+	f := &g.farm
+	m := in_.mouse
+	if g.placing {
+		for i in 0 ..< SPOTS do if spot_free(f, i) && goom.point_in(m, spot_rect(i)) {
+			cost, _ := price(f, .Sprinkler)
+			g.placing = false
+			if !pay(g, cost) do return
+			f.spots[i] = true
+			f.up[int(Upgrade.Sprinkler)] += 1
+			f.spray = SPRAY_SECS // shows at once what it does
+			say(g, .Buy)
+			say(g, .Spray, gain = .6)
+			goom.burst(&g.fx, spot_at(i), 10, 50, EARTH, {3, 2})
+			return
+		}
+		g.placing = false
+		return
+	}
+	if g.open {
+		for u in Upgrade do if goom.point_in(m, card_rect(u)) {
+			buy(g, u)
+			return
+		}
+		for s in Setting do if goom.point_in(m, setting_rect(s)) {
+			say(g, .Tick)
+			g.dirty = true
+			switch s {
+			case .Size:
+				f.scale = f.scale % 4 + 1
+				g.placed = true
+			case .Sound: f.quiet = !f.quiet
+			case .Pin:
+				f.unpinned = !f.unpinned
+				g.placed = true
+			case .Off: g.quit = true
+			}
+			return
+		}
+		if goom.point_in(m, PANEL) do return
+	}
+	if goom.point_in(m, STALL) {
+		g.open = !g.open
+		say(g, .Tick, g.open ? 1 : .85)
+		return
+	}
+	for c, i in CROPS do if goom.point_in(m, pouch_rect(i)) {
+		if !f.seeds[i] {
+			if !pay(g, c.open) do return
+			f.seeds[i] = true
+			say(g, .Buy)
+			r := pouch_rect(i)
+			goom.burst(&g.fx, {r.x + 10, r.y + 10}, 14, 70, spread = {6, 5})
+		} else do say(g, .Tick)
+		f.seed = i
+		g.dirty = true
+		return
+	}
+	if goom.point_in(m, hen_rect(g)) && !wants_hand(f, m) {
+		g.hen.hop = 1
+		g.hen.peck = 0
+		say(g, .Cluck, .95 + rand.float32() * .15)
+		goom.burst(&g.fx, {g.hen.x, HEN_Y - 8}, 4, 40, rl.Color{235, 237, 233, 255}, {3, 2})
+		return
+	}
+	for &p, i in f.plots {
+		if !goom.point_in(m, plot_rect(i)) do continue
+		switch {
+		case !p.open:
+			if !pay(g, land_price(f)) do return
+			p.open = true
+			g.pop[i] = 1
+			say(g, .Dig)
+			goom.burst(&g.fx, plot_middle(i), 16, 70, EARTH, {9, 5})
+			goom.burst(&g.fx, plot_middle(i), 10, 60, LEAFY, {9, 5})
+		case p.crop < 0: g.hold = .Plant
+		case ripe(p):    g.hold = .Pick
+		case:            g.hold = .Water
+		}
+		carry_on(g, in_)
+		return
+	}
+	if solid(g, m) do g.hold = .Window
+}
+
+// What the hand began on one bed it goes on doing on the next ones, for as long as the button is down.
+carry_on :: proc(g: ^Game, in_: goom.Input) {
+	f := &g.farm
+	for &p, i in f.plots {
+		if !p.open || !goom.point_in(in_.mouse, plot_rect(i)) do continue
+		#partial switch g.hold {
+		case .Plant:
+			if p.crop >= 0 do return
+			if !pay(g, CROPS[f.seed].seed) {
+				g.hold = .None
+				return
+			}
+			p.crop, p.grow = f.seed, 0
+			g.pop[i] = 1
+			say(g, .Plant, .9 + rand.float32() * .2)
+			goom.burst(&g.fx, plot_middle(i), 5, 35, EARTH, {5, 2})
+			g.dirty = true
+		case .Water:
+			if p.crop < 0 || ripe(p) || p.wet > .9 do return
+			water(g, i)
+		case .Pick:
+			if ripe(p) do pick(g, i)
+		}
+		return
+	}
+}
+
+// By the can's level: this bed, its neighbours too, all round it, everything.
+can_reaches :: proc(lvl, from, to: int) -> bool {
+	dx, dy := abs(from % COLS - to % COLS), abs(from / COLS - to / COLS)
+	switch lvl {
+	case 0: return from == to
+	case 1: return dy == 0 && dx <= 1
+	case 2: return dx <= 1 && dy <= 1
+	}
+	return true
+}
+
+water :: proc(g: ^Game, i: int) {
+	for &p, j in g.farm.plots do if p.open && can_reaches(level(&g.farm, .Can), i, j) do p.wet = 1
+	slot := 0
+	for p, k in g.pours do if p.t < g.pours[slot].t do slot = k
+	g.pours[slot] = {plot_middle(i), 1}
+	say(g, .Water, .95 + rand.float32() * .1)
+}
+
+pick :: proc(g: ^Game, i: int) {
+	f := &g.farm
+	p := &f.plots[i]
+	n := rand.float32() < TWICE[level(f, .Compost)] ? 2 : 1
+	c := CROPS[p.crop]
+	at := plot_middle(i)
+	for k in 0 ..< n {
+		f.coins += c.sells
+		f.picked[p.crop] += 1
+		for &y in g.flyers do if y.pay == 0 {
+			y = {p.crop, at + {f32(k) * 6 - 3, -6}, -f32(k) * .15, c.sells}
+			g.due += c.sells
+			break
+		}
+	}
+	goom.burst(&g.fx, at + {0, -4}, 8, 60, LEAFY, {7, 5})
+	goom.floater(&g.fx, at + {0, -16}, n > 1 ? rl.Color{223, 132, 165, 255} : rl.Color{232, 193, 112, 255}, 10, "+%d", c.sells * n)
+	say(g, .Pick, .95 + rand.float32() * .15)
+	p.crop, p.grow = -1, 0
+	g.pop[i] = .6
+	g.dirty = true
+}
+
+buy :: proc(g: ^Game, u: Upgrade) {
+	f := &g.farm
+	cost, more := price(f, u)
+	if !more do return
+	if u == .Sprinkler {
+		if f.coins < cost {
+			pay(g, cost) // says no
+			return
+		}
+		for i in 0 ..< SPOTS do if spot_free(f, i) {
+			g.placing = true
+			g.open = false
+			say(g, .Tick)
+			return
+		}
+		g.shy = 1
+		say(g, .No)
+		return
+	}
+	if !pay(g, cost) do return
+	f.up[int(u)] += 1
+	say(g, .Buy)
+	#partial switch u {
+	case .Tilth, .Mulch, .Compost:
+		for p, i in f.plots do if p.open {
+			g.pop[i] = 1
+			goom.burst(&g.fx, plot_middle(i), 4, 45, u == .Mulch ? rl.Color{232, 193, 112, 255} : u == .Tilth ? EARTH : LEAFY, {9, 4})
+		}
+	case .Pump:
+		if f.up[int(u)] == 1 do goom.burst(&g.fx, {210, 90}, 30, 90, rl.Color{215, 181, 148, 255}, {14, 6})
+	}
+}
+
+EARTH :: rl.Color{122, 72, 65, 255}
+LEAFY :: rl.Color{117, 167, 67, 255}
+
+hen_rect :: proc(g: ^Game) -> rl.Rectangle {return {g.hen.x - 7, HEN_Y - 13, 14, 13}}
+
+hen_step :: proc(g: ^Game, dt: f32) {
+	h := &g.hen
+	h.p.time += dt
+	h.hop = max(h.hop - dt * 2.6, 0)
+	if h.hop > 0 do return
+	if h.peck > 0 {
+		h.peck -= dt
+		goom.anim_play(&h.p, "peck")
+		return
+	}
+	if h.rest > 0 {
+		h.rest -= dt
+		goom.anim_play(&h.p, "idle")
+		if h.rest <= 0 {
+			if rand.float32() < .5 do h.peck = .8 + rand.float32()
+			else do h.to = 58 + rand.float32() * 124
+		}
+		return
+	}
+	d := h.to - h.x
+	if abs(d) < 1 {
+		h.rest = .8 + rand.float32() * 3
+		return
+	}
+	h.left = d < 0
+	h.x += (d < 0 ? -1 : 1) * min(14 * dt, abs(d))
+	goom.anim_play(&h.p, "walk")
+}

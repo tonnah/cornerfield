@@ -1,0 +1,19 @@
+// A small coin dropped on others in a wooden box
+length .5
+loud -27
+room .15 wet .1 dark .4
+
+layer coin
+  hit hard .85
+  body metal size .26~.02 ring .2
+  low 4500
+layer again
+  hit hard .8
+  body metal size .22~.02 ring .16
+  low 4500
+  at .06
+  gain .5
+layer box
+  hit hard .2
+  body wood size .3 ring .3
+  gain .5

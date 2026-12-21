@@ -1,0 +1,134 @@
+{
+ "size": [
+  56,
+  80
+ ],
+ "fps": 12,
+ "frames": 12,
+ "out": "../assets/mill.png",
+ "layers": [
+  {
+   "name": "tower",
+   "image": "parts/tower.png"
+  },
+  {
+   "name": "blades",
+   "image": "parts/blades.png",
+   "joint": [
+    28.5,
+    22.5
+   ]
+  }
+ ],
+ "clips": [],
+ "keys": [
+  {
+   "frame": 0,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     0.0
+    ]
+   }
+  },
+  {
+   "frame": 1,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     7.5
+    ]
+   }
+  },
+  {
+   "frame": 2,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     15.0
+    ]
+   }
+  },
+  {
+   "frame": 3,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     22.5
+    ]
+   }
+  },
+  {
+   "frame": 4,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     30.0
+    ]
+   }
+  },
+  {
+   "frame": 5,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     37.5
+    ]
+   }
+  },
+  {
+   "frame": 6,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     45.0
+    ]
+   }
+  },
+  {
+   "frame": 7,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     52.5
+    ]
+   }
+  },
+  {
+   "frame": 8,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     60.0
+    ]
+   }
+  },
+  {
+   "frame": 9,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     67.5
+    ]
+   }
+  },
+  {
+   "frame": 10,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     75.0
+    ]
+   }
+  },
+  {
+   "frame": 11,
+   "ease": "Hold",
+   "turns": {
+    "blades": [
+     82.5
+    ]
+   }
+  }
+ ]
+}

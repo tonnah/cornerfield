@@ -1,0 +1,17 @@
+// Hammered together, and it holds: two knocks and a little wooden chime
+length .9
+loud -23
+room .3 wet .2 dark .5
+
+layer knock
+  hit hard .4
+  body wood size .35~.03 ring .4
+  times 2 every .12 late .15 softer 1.1
+layer bar
+  hit hard .3
+  string 523 ring .5 bright .35 stiff .3
+  at .2
+layer bar2
+  hit hard .3
+  string 784 ring .6 bright .35 stiff .3
+  at .3

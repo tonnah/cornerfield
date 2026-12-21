@@ -1,0 +1,17 @@
+{
+ "size": [
+  50,
+  50
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/stall.png",
+ "layers": [
+  {
+   "name": "stall",
+   "strip": "parts/stall.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -1,0 +1,17 @@
+// Light rain on leaves and earth
+length 9
+loud -30
+room .4 wet .15 dark .5
+loop
+
+layer far
+  air gust .15
+  band 3000 q .4
+layer near
+  grains 130 size 4 hard .4
+  band 2600 q .5
+  gain .7
+layer leaves
+  grains 9 size 14 hard .3
+  low 1500
+  gain .6

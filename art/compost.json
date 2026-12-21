@@ -1,0 +1,17 @@
+{
+ "size": [
+  24,
+  17
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/compost.png",
+ "layers": [
+  {
+   "name": "compost",
+   "strip": "parts/compost.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -1,0 +1,17 @@
+{
+ "size": [
+  11,
+  14
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/sprinkler.png",
+ "layers": [
+  {
+   "name": "sprinkler",
+   "strip": "parts/sprinkler.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

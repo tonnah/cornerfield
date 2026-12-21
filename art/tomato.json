@@ -1,0 +1,43 @@
+{
+ "size": [
+  24,
+  36
+ ],
+ "fps": 10,
+ "frames": 5,
+ "out": "../assets/tomato.png",
+ "layers": [
+  {
+   "name": "tomato",
+   "strip": "parts/tomato.png"
+  }
+ ],
+ "clips": [
+  {
+   "name": "sprout",
+   "from": 0,
+   "to": 0
+  },
+  {
+   "name": "small",
+   "from": 1,
+   "to": 1
+  },
+  {
+   "name": "half",
+   "from": 2,
+   "to": 2
+  },
+  {
+   "name": "nearly",
+   "from": 3,
+   "to": 3
+  },
+  {
+   "name": "ripe",
+   "from": 4,
+   "to": 4
+  }
+ ],
+ "keys": []
+}

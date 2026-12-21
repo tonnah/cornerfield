@@ -1,0 +1,17 @@
+{
+ "size": [
+  22,
+  18
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/can.png",
+ "layers": [
+  {
+   "name": "can",
+   "strip": "parts/can.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

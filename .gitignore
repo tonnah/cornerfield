@@ -1,0 +1,9 @@
+*.exe
+*.pdb
+*.obj
+*.sav
+*.broken
+shots/
+made/
+.live/
+__pycache__/
