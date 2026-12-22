@@ -3,7 +3,7 @@ package cornerfield
 
 import "core:fmt"
 import "core:math"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
 // From Tessera's apollo palette, like all the pictures.

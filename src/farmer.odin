@@ -2,7 +2,7 @@
 package cornerfield
 
 import "core:math"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
 // By the Farmer's level. 1 waters, 2 picks too, 3 plants too, 4 is twice as quick.

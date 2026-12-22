@@ -1,7 +1,7 @@
 package cornerfield
 
 import "core:testing"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 
 @(private = "file")
 hired :: proc(lvl: int) -> ^Game {

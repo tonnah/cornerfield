@@ -1,12 +1,12 @@
 // Cornerfield: a tiny farm in the corner of the desktop.
 //   build.bat                        makes cornerfield.exe
 //   cornerfield.exe --mute           without sound
-//   python ../goomengine-next/tools/drive.py "go" "stage night" "shot a" state     looks at it without a window, and never touches the save
+//   python ../goomengine/tools/drive.py "go" "stage night" "shot a" state     looks at it without a window, and never touches the save
 package cornerfield
 
 import win "core:sys/windows"
 import "core:time"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
 SAVE :: "cornerfield.sav"

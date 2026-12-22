@@ -3,7 +3,7 @@ package cornerfield
 
 import "core:math"
 import "core:math/rand"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
 W :: 240

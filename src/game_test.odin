@@ -2,7 +2,7 @@ package cornerfield
 
 import "core:encoding/json"
 import "core:testing"
-import goom "../../goomengine-next/goom"
+import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
 DT :: f32(1.0 / 60)

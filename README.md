@@ -1,6 +1,6 @@
 # Cornerfield
 
-A tiny farm that sits in the corner of the desktop. Odin, on version 2 of goomengine (`../goomengine-next`), pictures built by Tessera (`../tessera`).
+A tiny farm that sits in the corner of the desktop. Odin, on goomengine (`../goomengine`), pictures built by Tessera (`../tessera`).
 
     build.bat                        makes cornerfield.exe (it needs assets/ and sounds/ next to it)
     cornerfield.exe --mute           without sound
@@ -8,10 +8,10 @@ A tiny farm that sits in the corner of the desktop. Odin, on version 2 of goomen
 
 To look at it without a window, and without touching the save, from this folder:
 
-    python ../goomengine-next/tools/drive.py "go" "stage night" "wait 30" "shot a" state
-    python ../goomengine-next/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine-next/tools/drive.py stages            grown, shop, placing, dusk, night, rain, plain, farmer, farmer.asleep, farmer.hire
-    python ../goomengine-next/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
+    python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
+    python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, dusk, night, rain, plain, farmer, farmer.asleep, farmer.hire
+    python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
 
