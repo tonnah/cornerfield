@@ -1,0 +1,48 @@
+{
+ "size": [
+  24,
+  26
+ ],
+ "fps": 7,
+ "frames": 14,
+ "out": "../assets/farmer.png",
+ "layers": [
+  {
+   "name": "farmer",
+   "strip": "parts/farmer.png"
+  }
+ ],
+ "clips": [
+  {
+   "name": "idle",
+   "from": 0,
+   "to": 1
+  },
+  {
+   "name": "walk",
+   "from": 2,
+   "to": 5
+  },
+  {
+   "name": "water",
+   "from": 6,
+   "to": 7
+  },
+  {
+   "name": "bend",
+   "from": 8,
+   "to": 9
+  },
+  {
+   "name": "sit",
+   "from": 10,
+   "to": 11
+  },
+  {
+   "name": "sleep",
+   "from": 12,
+   "to": 13
+  }
+ ],
+ "keys": []
+}

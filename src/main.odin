@@ -137,7 +137,7 @@ script :: proc(g: ^Game, frame: int) -> bool {
 	case 40:
 		// years later
 		f := &g.farm
-		f.coins, f.up, f.seed = 3480, {2, 1, 2, 1, 1, 3}, 4
+		f.coins, f.up, f.seed = 3480, {2, 1, 2, 1, 1, 3, 0}, 4
 		f.spots[1], f.spots[2], f.spots[5] = true, true, true
 		for &s, i in f.seeds do s = i < 6
 		for &p, i in f.plots do if i < 13 do p = {true, i == 12 ? -1 : (i * 5 + 1) % 8, i % 3 == 0 ? .6 : i % 4 == 1 ? .3 : 1, i % 5 == 0 ? 0 : .8}
@@ -162,9 +162,39 @@ script :: proc(g: ^Game, frame: int) -> bool {
 	case 261:
 		g.hour = 10
 		g.rain = RAIN_SECS * .55
-		g.farm.up = {4, 4, 4, 3, 4, 3}
+		g.farm.up = {4, 4, 4, 3, 4, 3, 0}
 	case 290: goom.shot("b_rain")
-	case 291: return true
+	case 291:
+		g.rain = 0
+		g.farm.up = {2, 1, 0, 0, 1, 0, 3}
+		g.farm.spots = {}
+		g.farm.coins = 3000
+		for &p, i in g.farm.plots do p = {true, i % 5 < 4 ? 2 + i % 3 : -1, i % 2 == 0 ? .5 : 1, i % 4 == 0 ? 0 : .9}
+		g.hand.at = FARMER_COMES
+	case 292 ..< 1100: // the farmer, whenever something new is going on
+		@(static) seen: [Chore]bool
+		h := g.hand
+		if h.busy > 0 && h.busy < .7 && !seen[h.chore] {
+			seen[h.chore] = true
+			goom.shot(fmt.tprintf("c_%v", h.chore))
+		}
+		@(static) walked, paid: bool
+		if !walked && h.moving && h.busy <= 0 && frame > 400 {
+			walked = true
+			goom.shot("c_walk")
+		}
+		if !paid && g.wage > 0 && g.wage < .6 {
+			paid = true
+			goom.shot("c_wage")
+		}
+	case 1100: g.farm.up[int(Upgrade.Farmer)] = 1; g.farm.resting = true; g.hand = hand_new()
+	case 1101 ..< 1160: if frame > 1140 do in_.mouse = FARMER_HOME - {0, 8}; if frame == 1135 do goom.shot("d_sleep"); if frame == 1155 do goom.shot("d_wake")
+	case 1160: in_ = goom.click_at(farmer_rect(&g.hand))
+	case 1161 ..< 1200: if frame == 1163 do goom.shot("d_up")
+	case 1200: in_ = goom.click_at(STALL)
+	case 1201 ..< 1230: in_.mouse = middle(card_rect(.Farmer)); if frame == 1225 do goom.shot("e_hire")
+	case 1230 ..< 1240: if frame == 1237 do goom.shot("e_panel")
+	case 1240: return true
 	}
 	goom.set_script_input(in_)
 	return false

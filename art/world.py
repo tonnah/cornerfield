@@ -292,6 +292,42 @@ def hen():
     out[6] = out[5].copy(); put(out[6], 14, 13, 'g4')
     return out
 
+def farmer():
+    """24x26, boots on row 23, facing right. idle 0-1, walk 2-5, water 6-7, bend 8-9, sit 10-11, sleep 12-13."""
+    K = {'h': 'o5', 'H': 'o4', 'D': 'o3', 'r': 'r4', 'R': 'r3', 'f': 'w5', 's': 'w4', 'e': 'k0', 'n': 'w3',
+         'c': 'r4', 'C': 'r3', 'u': 'b3', 'U': 'b2', 'v': 'b1', 'g': 'o5', 'b': 'w1', 'B': 'w0'}
+    head = '...hhhhH...\n..hhhhhHD..\n..rrrrrRR..\nhhhhhhhHHHD\n.DDDDDDDDD.\n..sffeffe..\n..sfffffn..\n...sffff...'
+    torso = '.cucuuc.\ncCuuuuuc\ncCuguguc\n.UuuuuU.\n.Uuuuuu.\n.UuuuuU.'
+    legs = {'stand': '.Uu.Uu.\n.Uu.Uu.\n.bb.bbb', 'a': '.Uu.Uuu\nUu...uu\nbb...bbb', 'pass': '..UuU..\n..UuU..\n..bbbb.', 'b': '.Uu.UU.\nUU...Uu\nBB...bbb'}
+    def arm(im, x, y, x2, y2): line(im, x, y, x2, y2, 'r3'); line(im, x, y - 1, x2, y2 - 1, 'r4'); rect(im, x2, y2 - 1, 2, 2, 'w5')
+    def make(leg='stand', dy=0):
+        im = new(24, 26)
+        rows(im, 7, 21, legs[leg], K); rows(im, 7, 15 + dy, torso, K); rows(im, 5, 7 + dy, head, K)
+        return im
+    out = []
+    for dy in (0, 1):                                             # breathing
+        im = make(dy=dy); arm(im, 9, 17 + dy, 9, 20 + dy); out.append(outline(im, 'o0'))
+    for leg, dy, x in (('a', 0, 13), ('pass', -1, 10), ('b', 0, 7), ('pass', -1, 10)):
+        im = make(leg, dy); arm(im, 10, 17 + dy, x, 19 + dy); out.append(outline(im, 'o0'))
+    for t in (0, 1):                                              # with the can
+        im = make(); arm(im, 10, 17, 15, 17)
+        rect(im, 16, 15 + t, 5, 4, 'k6'); rect(im, 16, 15 + t, 5, 1, 'k8'); rect(im, 16, 18 + t, 5, 1, 'k5'); line(im, 21, 17 + t, 23, 15 + t * 3, 'k7'); rect(im, 17, 13 + t, 3, 1, 'k5')
+        out.append(outline(im, 'o0'))
+    for t in (0, 1):                                              # bent over the bed
+        im = new(24, 26)
+        rows(im, 5, 21, legs['stand'], K); rows(im, 5, 16, '.UuuuCc.\nUuuuucCc\nUuuuuucc\n.UuuuuU.\n.Uuuuu..', K)
+        rows(im, 9, 9 + t, head, K); arm(im, 13, 18, 17, 21 + t); out.append(outline(im, 'o0'))
+    for sleep in (0, 0, 1, 1):                                    # on the grass, legs out
+        im = new(24, 26); t = len(out) % 2
+        rows(im, 6, 17 + (t if sleep else 0), torso, K); rows(im, 4, 9 + t + sleep, head, K)
+        if sleep: rows(im, 4, 14 + t, '.hhhhhHHD..\nhhhhhhHHHHD', K)       # the hat over the eyes
+        rows(im, 8, 21, 'UuuuuuuB\nUUUuuuubb\n.UUUUUUbb', K); arm(im, 9, 19, 12, 20); out.append(outline(im, 'o0'))
+    return out
+
+def farmer_icon():
+    im = new(16, 16); f = farmer()[0]
+    im.paste(f.crop((3, 5, 19, 20)), (0, 1)); return im
+
 def butterfly(f):
     im = new(9, 7); A = {'a': 'o4', 'b': 'o5', 'k': 'o0'}
     rows(im, 0, 0, ('aa...aa\nabakaba\nabbkbba\n.aakaa.\n.ab.ba.', '.a...a.\n.bakab.\n.bbkbb.\n..aka..\n..b.b..', '..a.a..\n..bkb..\n..bkb..\n..aka..\n...k...')[f], A)
@@ -330,4 +366,4 @@ def icons():
     for r in ('xxxx.....\nx........\nx..xxxxxx\nx..x....x\n...x....x\n...x....x\n...x....x\n...xxxxxx', '...x.....\n..xx..x..\nxxxx.x.x.\nxxxx...x.\nxxxx.x.x.\n..xx..x..\n...x.....', '...x.....\n..xx.....\nxxxx.x.x.\nxxxx..x..\nxxxx.x.x.\n..xx.....\n...x.....',
               '..xxxx...\n...xx....\n...xx....\n..xxxx...\n.xxxxxx..\n...x.....\n...x.....\n...x.....', '..xxxx...\n..x..x...\n..x..x...\n..x..x...\n.xxxxxx..\n.........\n.........', '....x....\n.x..x..x.\nx...x...x\nx...x...x\nx.......x\n.x.....x.\n..xxxxx..'):
         im = new(16, 16); rows(im, 0, 0, r, K); out.append(im)
-    return out
+    return out + [farmer_icon()]                                  # 12

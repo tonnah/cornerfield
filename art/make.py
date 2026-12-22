@@ -2,9 +2,9 @@
     python make.py            all of it
 The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
 import json, os, subprocess, sys
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import crops, world
 from kit import strip
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
 TESSERA = '../../tessera/target/release/tessera.exe'
 os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
 
@@ -50,6 +50,7 @@ frames('wild', [world.wild(v) for v in range(3)])
 frames('sprinkler', [world.sprinkler(f) for f in range(4)], fps=10)
 frames('cloud', [world.cloud()])
 frames('hen', world.hen(), [{'name': 'idle', 'from': 0, 'to': 0}, {'name': 'walk', 'from': 1, 'to': 4}, {'name': 'peck', 'from': 5, 'to': 6}], fps=7)
+frames('farmer', world.farmer(), [{'name': n, 'from': a, 'to': b} for n, a, b in (('idle', 0, 1), ('walk', 2, 5), ('water', 6, 7), ('bend', 8, 9), ('sit', 10, 11), ('sleep', 12, 13))], fps=7)
 frames('butterfly', [world.butterfly(f) for f in range(3)], [{'name': 'fly', 'from': 0, 'to': 2, 'mode': 'PingPong'}], fps=14)
 frames('can', [world.can()])
 frames('icons', world.icons())

@@ -37,6 +37,7 @@ Upgrade :: enum {
 	Can,
 	Pump,
 	Sprinkler, // bought one at a time and put somewhere
+	Farmer, // see farmer.odin
 }
 
 Upgrade_Info :: struct {
@@ -52,6 +53,7 @@ UPGRADES := [Upgrade]Upgrade_Info {
 	.Can       = {"Watering can", "Reaches further", {50, 600, 6000}},
 	.Pump      = {"Wind pump", "Sprinklers run often", {400, 2500, 12000, 50000}},
 	.Sprinkler = {"Sprinkler", "Waters four beds", {80, 150, 290, 550, 1050, 2000, 3800, 7200}},
+	.Farmer    = {"Farmer", "", {100, 900, 4500, 20000}}, // says FARMER_SAYS
 }
 
 GROWS := [5]f32{1, 1.25, 1.5, 1.8, 2.2} // by Tilth
@@ -75,7 +77,7 @@ BEDS_AT :: rl.Vector2{62, 90}
 LIP :: 145
 STALL :: rl.Rectangle{189, 99, 48, 45}
 SIGN :: rl.Rectangle{6, 151, 50, 19}
-PANEL :: rl.Rectangle{34, 2, 172, 74}
+PANEL :: rl.Rectangle{22, 2, 197, 74}
 HEN_Y :: 144
 
 plot_rect :: proc(i: int) -> rl.Rectangle {
@@ -98,7 +100,7 @@ spot_plots :: proc(i: int) -> [4]int {
 	return {a, a + 1, a + COLS, a + COLS + 1}
 }
 pouch_rect :: proc(i: int) -> rl.Rectangle {return {61 + f32(i) * 21.5, 150, 20, 23}}
-card_rect :: proc(u: Upgrade) -> rl.Rectangle {return {39 + f32(int(u)) * 25, 7, 24, 41}}
+card_rect :: proc(u: Upgrade) -> rl.Rectangle {return {27 + f32(int(u)) * 25, 7, 24, 41}}
 
 Setting :: enum {
 	Size,
@@ -106,7 +108,7 @@ Setting :: enum {
 	Pin,
 	Off,
 }
-setting_rect :: proc(s: Setting) -> rl.Rectangle {return {190, 6 + f32(int(s)) * 16, 13, 14}}
+setting_rect :: proc(s: Setting) -> rl.Rectangle {return {203, 6 + f32(int(s)) * 16, 13, 14}}
 
 // ---------------------------------------------------------------- state
 
@@ -123,9 +125,10 @@ Farm :: struct {
 	coins:     int,
 	seeds:     [8]bool, // which can be planted
 	seed:      int, // in hand
-	up:        [6]int, // by Upgrade; for sprinklers how many
+	up:        [len(Upgrade)]int, // by Upgrade; for sprinklers how many
 	plots:     [PLOTS]Plot,
 	spots:     [SPOTS]bool, // sprinklers
+	resting:   bool, // the farmer has been told to
 	spray:     f32, // seconds until the next sprinkling is over
 	picked:    [8]int,
 	seen:      i64, // when it was last saved, seconds since 1970
@@ -201,6 +204,9 @@ Game :: struct {
 	rain:    f32, // seconds left of it
 	dry_for: f32, // seconds until the next
 	hen:     Hen,
+	hand:    Hand, // the farmer
+	hand_p:  goom.Player,
+	wage:    f32, // the coin over the farmer's head, 1..0
 	mill:    f32, // turns of the sails
 	quit:    bool,
 	placed:  bool, // corner or size have changed: main sees to the window
@@ -239,6 +245,7 @@ farm_mend :: proc(f: ^Farm) {
 game_init :: proc(g: ^Game, f: Farm) {
 	g.farm = f
 	g.dry_for = 150 + rand.float32() * 200
+	g.hand = hand_new()
 	g.hen = {x = 70, to = 120, rest = 2}
 	g.hour = 12
 	for p, i in f.plots do g.damp[i] = p.wet
@@ -271,7 +278,8 @@ spot_free :: proc(f: ^Farm, i: int) -> bool {
 }
 
 // Everything that happens by itself. Also run, a second at a time, for the time the game was shut.
-farm_step :: proc(f: ^Farm, dt: f32, raining := false) {
+farm_step :: proc(f: ^Farm, h: ^Hand, dt: f32, raining := false) {
+	hand_step(f, h, dt)
 	f.spray -= dt
 	if f.spray <= 0 do f.spray += EVERY[level(f, .Pump)] + SPRAY_SECS
 	gets: [PLOTS]bool
@@ -286,7 +294,13 @@ farm_step :: proc(f: ^Farm, dt: f32, raining := false) {
 }
 
 farm_away :: proc(f: ^Farm, secs: i64) {
-	for _ in 0 ..< clamp(secs, 0, AWAY_MOST) do farm_step(f, 1)
+	h := hand_new()
+	resting := f.resting
+	defer f.resting = resting
+	for s in 0 ..< clamp(secs, 0, AWAY_MOST) {
+		if s == FARMER_SHIFT do f.resting = true
+		farm_step(f, &h, 1)
+	}
 }
 
 // ---------------------------------------------------------------- a frame
@@ -319,8 +333,9 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	g.shy = max(g.shy - dt * 3, 0)
 
 	sprayed := spraying(f)
-	farm_step(f, dt, g.rain > 0 && g.rain < RAIN_SECS - 3)
+	farm_step(f, &g.hand, dt, g.rain > 0 && g.rain < RAIN_SECS - 3)
 	if spraying(f) && !sprayed && g.near > 0 do say(g, .Spray, gain = .5)
+	farmer_show(g, dt)
 	g.mill += dt * (.12 + .12 * f32(level(f, .Pump))) * (spraying(f) ? 1.6 : 1)
 
 	// a cloud comes by now and then
@@ -354,7 +369,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 		g.due -= y.pay
 		y.pay = 0
 		g.clink = 1
-		say(g, .Coin, .95 + rand.float32() * .15, .7)
+		if g.near > 0 do say(g, .Coin, .95 + rand.float32() * .15, .7)
 	}
 	hen_step(g, dt)
 
@@ -452,6 +467,12 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		goom.burst(&g.fx, {g.hen.x, HEN_Y - 8}, 4, 40, rl.Color{235, 237, 233, 255}, {3, 2})
 		return
 	}
+	if level(f, .Farmer) > 0 && goom.point_in(m, farmer_rect(&g.hand)) && !wants_hand(f, m) {
+		f.resting = !f.resting
+		g.dirty = true
+		say(g, .Tick, f.resting ? .85 : 1)
+		return
+	}
 	for &p, i in f.plots {
 		if !goom.point_in(m, plot_rect(i)) do continue
 		switch {
@@ -510,35 +531,53 @@ can_reaches :: proc(lvl, from, to: int) -> bool {
 	return true
 }
 
+soak :: proc(f: ^Farm, i: int) {
+	for &p, j in f.plots do if p.open && can_reaches(level(f, .Can), i, j) do p.wet = 1
+}
+
 water :: proc(g: ^Game, i: int) {
-	for &p, j in g.farm.plots do if p.open && can_reaches(level(&g.farm, .Can), i, j) do p.wet = 1
+	soak(&g.farm, i)
 	slot := 0
 	for p, k in g.pours do if p.t < g.pours[slot].t do slot = k
 	g.pours[slot] = {plot_middle(i), 1}
 	say(g, .Water, .95 + rand.float32() * .1)
 }
 
-pick :: proc(g: ^Game, i: int) {
-	f := &g.farm
+// Takes what is ripe off a bed and sells it. Whoever picks for a wage keeps one coin in `cut`.
+gather :: proc(f: ^Farm, i: int, cut := 0) -> (n, pay, kept: int) {
 	p := &f.plots[i]
-	n := rand.float32() < TWICE[level(f, .Compost)] ? 2 : 1
-	c := CROPS[p.crop]
+	n = rand.float32() < TWICE[level(f, .Compost)] ? 2 : 1
+	pay = CROPS[p.crop].sells * n
+	if cut > 0 do kept = pay / cut
+	pay -= kept
+	f.coins += pay
+	f.picked[p.crop] += n
+	p.crop, p.grow = -1, 0
+	return
+}
+
+pick :: proc(g: ^Game, i: int) {
+	crop := g.farm.plots[i].crop
+	n, coins, _ := gather(&g.farm, i)
+	picked(g, i, crop, n, coins)
+	say(g, .Pick, .95 + rand.float32() * .15)
+	g.dirty = true
+}
+
+// Shows it: leaves fly, the harvest is on its way to the sign.
+picked :: proc(g: ^Game, i, crop, n, coins: int) {
 	at := plot_middle(i)
 	for k in 0 ..< n {
-		f.coins += c.sells
-		f.picked[p.crop] += 1
+		part := k == 0 ? coins - coins / n * (n - 1) : coins / n
 		for &y in g.flyers do if y.pay == 0 {
-			y = {p.crop, at + {f32(k) * 6 - 3, -6}, -f32(k) * .15, c.sells}
-			g.due += c.sells
+			y = {crop, at + {f32(k) * 6 - 3, -6}, -f32(k) * .15, part}
+			g.due += part
 			break
 		}
 	}
 	goom.burst(&g.fx, at + {0, -4}, 8, 60, LEAFY, {7, 5})
-	goom.floater(&g.fx, at + {0, -16}, n > 1 ? rl.Color{223, 132, 165, 255} : rl.Color{232, 193, 112, 255}, 10, "+%d", c.sells * n)
-	say(g, .Pick, .95 + rand.float32() * .15)
-	p.crop, p.grow = -1, 0
+	goom.floater(&g.fx, at + {0, -16}, n > 1 ? rl.Color{223, 132, 165, 255} : rl.Color{232, 193, 112, 255}, 10, "+%d", coins)
 	g.pop[i] = .6
-	g.dirty = true
 }
 
 buy :: proc(g: ^Game, u: Upgrade) {
@@ -568,6 +607,12 @@ buy :: proc(g: ^Game, u: Upgrade) {
 		for p, i in f.plots do if p.open {
 			g.pop[i] = 1
 			goom.burst(&g.fx, plot_middle(i), 4, 45, u == .Mulch ? rl.Color{232, 193, 112, 255} : u == .Tilth ? EARTH : LEAFY, {9, 4})
+		}
+	case .Farmer:
+		f.resting = false
+		if f.up[int(u)] == 1 {
+			g.hand = {at = FARMER_COMES, left = true}
+			g.open = false // to see who comes
 		}
 	case .Pump:
 		if f.up[int(u)] == 1 do goom.burst(&g.fx, {210, 90}, 30, 90, rl.Color{215, 181, 148, 255}, {14, 6})

@@ -8,10 +8,11 @@ import "core:testing"
 @(test)
 test_pace :: proc(t: ^testing.T) {
 	f := farm_new()
+	h := hand_new()
 	first, last, all: int
 	LOOKS :: 6 // seconds between looking in
 	for s in 0 ..< 60 * 3600 {
-		farm_step(&f, 1)
+		farm_step(&f, &h, 1)
 		if s % LOOKS != 0 do continue
 		best := 0
 		for c, i in CROPS do if f.seeds[i] && f.coins >= c.seed * 4 do best = i
@@ -53,6 +54,11 @@ test_pace :: proc(t: ^testing.T) {
 		} else {
 			f.seeds[what] = true
 			log.infof("%s after %d min", CROPS[what].name, s / 60)
+			night := f // what the farmer makes of eight hours with the game shut
+			night.seed = what
+			before, l := night.coins, level(&f, .Farmer)
+			farm_away(&night, AWAY_MOST)
+			log.infof("   farmer %d, a night brings %d", l, night.coins - before)
 			if what == 1 do first = s
 			if what == 7 do last = s
 		}

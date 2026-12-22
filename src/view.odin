@@ -21,7 +21,7 @@ FOAM :: rl.Color{164, 221, 219, 255}
 WHITE :: rl.Color{235, 237, 233, 255}
 
 Art :: struct {
-	island, tree, mill, stall, bed, mulch, compost, wild, sprinkler, cloud, hen, butterfly, can, icons, produce: goom.Anim,
+	island, tree, mill, stall, bed, mulch, compost, wild, sprinkler, cloud, hen, farmer, butterfly, can, icons, produce: goom.Anim,
 	crops: [8]goom.Anim,
 }
 art: Art
@@ -31,11 +31,11 @@ art_load :: proc(dir: string) -> (ok: bool) {
 	art = {
 		island = get(dir, "island"), tree = get(dir, "tree"), mill = get(dir, "mill"), stall = get(dir, "stall"), bed = get(dir, "bed"),
 		mulch = get(dir, "mulch"), compost = get(dir, "compost"), wild = get(dir, "wild"), sprinkler = get(dir, "sprinkler"), cloud = get(dir, "cloud"),
-		hen = get(dir, "hen"), butterfly = get(dir, "butterfly"), can = get(dir, "can"), icons = get(dir, "icons"), produce = get(dir, "produce"),
+		hen = get(dir, "hen"), farmer = get(dir, "farmer"), butterfly = get(dir, "butterfly"), can = get(dir, "can"), icons = get(dir, "icons"), produce = get(dir, "produce"),
 	}
 	for c, i in CROPS do art.crops[i] = get(dir, goom.lower_name(c.name))
 	for a in art.crops do if a.tex.id == 0 do return false
-	return art.island.tex.id != 0 && art.icons.tex.id != 0
+	return art.island.tex.id != 0 && art.farmer.tex.id != 0 && art.icons.tex.id != 0
 }
 
 // ---------------------------------------------------------------- light
@@ -161,10 +161,17 @@ draw :: proc(g: ^Game) {
 	pic(&art.tree, int(t * 6) % 16, 0, 18, sun)
 
 	for i in 0 ..< PLOTS do draw_bed(g, i, sun)
+	stood := level(f, .Farmer) == 0
 	for row in 0 ..< ROWS {
+		if !stood && g.hand.at.y < plot_rect(row * COLS).y + 14 { // behind this row
+			draw_farmer(g, sun)
+			stood = true
+		}
 		for c in 0 ..< COLS do draw_crop(g, row * COLS + c, sun, dark)
 		if row < ROWS - 1 do for c in 0 ..< COLS - 1 do draw_spot(g, row * (COLS - 1) + c, sun)
 	}
+
+	if !stood do draw_farmer(g, sun)
 
 	// the hen
 	h := g.hen
@@ -283,6 +290,30 @@ drop :: proc(x, y: f32) {
 	box(x - 1, y + 2, 3, 4, WATER)
 	box(x - 2, y + 3, 5, 2, WATER)
 	box(x - 1, y + 3, 1, 1, WHITE)
+}
+
+draw_farmer :: proc(g: ^Game, sun: rl.Color) {
+	h := g.hand
+	t := g.time
+	x, y := math.round(h.at.x), math.round(h.at.y)
+	box(x - 5, y - 1, 11, 2, rl.Fade(INK, .35))
+	goom.anim_draw(&art.farmer, g.hand_p, {x - 11, y - 24}, sun, h.left)
+	way: f32 = h.left ? -1 : 1
+	if h.busy > 0 && h.chore == .Water do for k in 0 ..< 7 {
+		v := math.mod(t * 2.6 + f32(k) * .37, 1)
+		box(x + way * (12 + f32(k % 3) + v * 2), y - 8 + v * 9, 1, 2, k % 3 == 0 ? WHITE : WATER)
+	}
+	if g.wage > 0 do coin(x - 2, y - 27 - (1 - g.wage) * 7) // the farmer's own
+	if g.farm.resting && farmer_sits(&h) do for k in 0 ..< 2 {
+		v := math.mod(t * .35 + f32(k) * .5, 1)
+		zzz(x + 4 + v * 5 + math.round(math.sin(v * 7)), y - 19 - v * 11, rl.Fade(WHITE, min((1 - v) * 3, 1)))
+	}
+}
+
+zzz :: proc(x, y: f32, c: rl.Color) {
+	box(x, y, 3, 1, c)
+	box(x + 1, y + 1, 1, 1, c)
+	box(x, y + 2, 3, 1, c)
 }
 
 draw_spot :: proc(g: ^Game, i: int, sun: rl.Color) {
@@ -425,6 +456,18 @@ draw_hover :: proc(g: ^Game) {
 		digits(money(c.sells), n + 6, 138, GREEN)
 		return
 	}
+	if level(f, .Farmer) > 0 && goom.point_in(m, farmer_rect(&g.hand)) && !wants_hand(f, m) { // a rest, or back to work
+		x, y := math.round(g.hand.at.x), math.round(g.hand.at.y) - 36
+		box(x - 6, y - 1, 13, 11, INK)
+		box(x - 1, y + 10, 3, 1, INK)
+		box(x - 5, y, 11, 9, CREAM)
+		if f.resting do drop(x, y + 1)
+		else {
+			zzz(x - 3, y + 4, INK)
+			zzz(x + 1, y + 1, INK)
+		}
+		return
+	}
 	for p, i in f.plots {
 		r := plot_rect(i)
 		if !goom.point_in(m, r) do continue
@@ -472,7 +515,7 @@ draw_shop :: proc(g: ^Game) {
 		can := more && f.coins >= cost
 		box(r.x, r.y, r.width, r.height, INK)
 		box(r.x + 1, r.y + 1, r.width - 2, r.height - 2, over ? CREAM : can ? WOOD_LIGHT : WOOD_DARK)
-		pic(&art.icons, int(u), r.x + 4, r.y + (over ? 3 : 4))
+		pic(&art.icons, u == .Farmer ? 12 : int(u), r.x + 4, r.y + (over ? 3 : 4))
 		n, l := len(UPGRADES[u].prices), level(f, u)
 		pw := f32(n) * (n > 4 ? 2 : 4) - (n > 4 ? 0 : 1)
 		px := math.floor(r.x + (r.width - pw) / 2)
@@ -491,11 +534,11 @@ draw_shop :: proc(g: ^Game) {
 		if over {
 			shown = true
 			goom.txt(UPGRADES[u].name, PANEL.x + 8, PANEL.y + 49, GOLD)
-			goom.txt(UPGRADES[u].says, PANEL.x + 8, PANEL.y + 60, CREAM)
+			goom.txt(u == .Farmer ? FARMER_SAYS[l] : UPGRADES[u].says, PANEL.x + 8, PANEL.y + 60, CREAM)
 		}
 	}
 	if !shown do for n, i in f.picked { // what has been brought in so far
-		x := PANEL.x + 8 + f32(i) * 18.5
+		x := PANEL.x + 12 + f32(i) * 21
 		pic(&art.produce, i, x, PANEL.y + 47, n > 0 ? rl.WHITE : {30, 16, 34, 255})
 		if n > 0 do digits(money(n), x + 7 - math.floor(digits_w(money(n)) / 2), PANEL.y + 64, CREAM)
 	}
