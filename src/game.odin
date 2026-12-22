@@ -3,7 +3,7 @@ package cornerfield
 
 import "core:math"
 import "core:math/rand"
-import goom "../../goomengine/goom"
+import goom "../../goomengine-next/goom"
 import rl "vendor:raylib"
 
 W :: 240
@@ -106,6 +106,7 @@ Setting :: enum {
 	Pin,
 	Off,
 }
+SETTINGS := [Setting]string{.Size = "Size", .Sound = "Sound", .Pin = "On top", .Off = "Close"}
 setting_rect :: proc(s: Setting) -> rl.Rectangle {return {190, 6 + f32(int(s)) * 16, 13, 14}}
 
 // ---------------------------------------------------------------- state
@@ -149,6 +150,37 @@ Snd :: enum {
 	Tick,
 }
 
+SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
+
+// assets/island.png and so on. The crops are in the order of CROPS.
+Pic :: enum {
+	Island,
+	Tree,
+	Mill,
+	Stall,
+	Bed,
+	Mulch,
+	Compost,
+	Wild,
+	Sprinkler,
+	Cloud,
+	Hen,
+	Butterfly,
+	Can,
+	Icons,
+	Produce,
+	Radish,
+	Carrot,
+	Tomato,
+	Corn,
+	Strawberry,
+	Pumpkin,
+	Sunflower,
+	Moonflower,
+}
+PICS := [Pic]goom.Pic_Row{}
+crop_pic :: proc(crop: int) -> Pic {return Pic(int(Pic.Radish) + crop)}
+
 Hold :: enum {
 	None,
 	Plant,
@@ -187,6 +219,7 @@ Game :: struct {
 	hour:    f32, // of the real day; main sets it
 	shop:    f32, // how far the panel is open
 	open:    bool,
+	menu:    goom.Menu, // the stall's cards and settings
 	placing: bool, // a sprinkler is in hand
 	hold:    Hold,
 	due:     int, // coins still flying to the sign: paid already, not counted there yet
@@ -205,6 +238,7 @@ Game :: struct {
 	quit:    bool,
 	placed:  bool, // corner or size have changed: main sees to the window
 	dirty:   bool, // worth saving now
+	since:   f32, // seconds since it was saved
 }
 
 farm_new :: proc() -> (f: Farm) {
@@ -292,7 +326,7 @@ farm_away :: proc(f: ^Farm, secs: i64) {
 // ---------------------------------------------------------------- a frame
 
 say :: proc(g: ^Game, s: Snd, pitch: f32 = 1, gain: f32 = 1, wait: f32 = 0) {
-	goom.sfx(&g.sounds, goom.Sound_Id(s), pitch, gain, wait = wait)
+	goom.hear(&g.sounds, s, pitch, gain, wait = wait)
 }
 
 pay :: proc(g: ^Game, n: int) -> bool {
@@ -359,7 +393,13 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	hen_step(g, dt)
 
 	if !in_.down && !in_.click do g.hold = .None
-	if in_.click do press(g, in_)
+	in_shop := g.open && goom.point_in(in_.mouse, PANEL)
+	if g.open {
+		u := goom.ui_act(&g.menu, in_, dt)
+		shop(&u, g)
+		goom.ui_end(&u)
+	} else do g.menu = {}
+	if in_.click && !in_shop do press(g, in_)
 	else if in_.down && g.hold != .None do carry_on(g, in_)
 	if in_.escape || in_.right {
 		g.placing = false
@@ -387,6 +427,27 @@ wants_hand :: proc(f: ^Farm, m: rl.Vector2) -> bool {
 	return false
 }
 
+// What is in the stall: run by the rules, and by the drawing (view.odin), which shows a card or a setting by its tag.
+shop :: proc(u: ^goom.Ui, g: ^Game) {
+	f := &g.farm
+	for up in Upgrade do if goom.ui_button(u, card_rect(up), UPGRADES[up].name, tag = int(up)) do buy(g, up)
+	for s in Setting {
+		if !goom.ui_button(u, setting_rect(s), SETTINGS[s], tag = len(Upgrade) + int(s)) do continue
+		say(g, .Tick)
+		g.dirty = true
+		switch s {
+		case .Size:
+			f.scale = f.scale % 4 + 1
+			g.placed = true
+		case .Sound: f.quiet = !f.quiet
+		case .Pin:
+			f.unpinned = !f.unpinned
+			g.placed = true
+		case .Off: g.quit = true
+		}
+	}
+}
+
 press :: proc(g: ^Game, in_: goom.Input) {
 	f := &g.farm
 	m := in_.mouse
@@ -405,28 +466,6 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		}
 		g.placing = false
 		return
-	}
-	if g.open {
-		for u in Upgrade do if goom.point_in(m, card_rect(u)) {
-			buy(g, u)
-			return
-		}
-		for s in Setting do if goom.point_in(m, setting_rect(s)) {
-			say(g, .Tick)
-			g.dirty = true
-			switch s {
-			case .Size:
-				f.scale = f.scale % 4 + 1
-				g.placed = true
-			case .Sound: f.quiet = !f.quiet
-			case .Pin:
-				f.unpinned = !f.unpinned
-				g.placed = true
-			case .Off: g.quit = true
-			}
-			return
-		}
-		if goom.point_in(m, PANEL) do return
 	}
 	if goom.point_in(m, STALL) {
 		g.open = !g.open

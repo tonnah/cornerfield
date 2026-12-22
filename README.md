@@ -1,12 +1,17 @@
 # Cornerfield
 
-A tiny farm that sits in the corner of the desktop. Odin, on goomengine (`../goomengine`), pictures built by Tessera (`../tessera`).
+A tiny farm that sits in the corner of the desktop. Odin, on version 2 of goomengine (`../goomengine-next`), pictures built by Tessera (`../tessera`).
 
     build.bat                        makes cornerfield.exe (it needs assets/ and sounds/ next to it)
     cornerfield.exe --mute           without sound
-    cornerfield.exe --shots          hidden: plays a script and writes shots/*.png, never touches the save
-    cornerfield.exe --hidden         runs as always without showing itself (this one does use the save)
     odin test src                    the rules, and a bot that says how long everything takes to earn
+
+To look at it without a window, and without touching the save, from this folder:
+
+    python ../goomengine-next/tools/drive.py "go" "stage night" "wait 30" "shot a" state
+    python ../goomengine-next/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
+    python ../goomengine-next/tools/drive.py stages            grown, shop, placing, dusk, night, rain, plain
+    python ../goomengine-next/tools/drive.py places            bed0 to bed14, radish to moonflower, stall; spot0.. with a sprinkler in hand
 
 ## How it plays
 
@@ -22,9 +27,9 @@ A tiny farm that sits in the corner of the desktop. Odin, on goomengine (`../goo
 
 | | |
 |---|---|
-| `src/game.odin` | the rules, no raylib calls. Everything to balance is at the top |
+| `src/game.odin` | the rules, no raylib calls. Everything to balance is at the top. `PICS` and `SOUNDS` are the files; `shop` is what is in the stall, for clicking and drawing both |
 | `src/view.odin` | drawing |
-| `src/main.odin` | window, saving (`cornerfield.sav`, JSON next to the exe), the capture script |
+| `src/main.odin` | the `App`: window, saving (`cornerfield.sav`, text next to the exe), the moments to look at |
 | `art/*.py` | the pictures: `crops.py`, `world.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
 | `art/sheet.py` | captures side by side on a made-up wallpaper |
 | `sounds/*.snd` | recipes, see goomengine's `SOUNDS.md` |

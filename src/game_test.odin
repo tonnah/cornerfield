@@ -1,7 +1,8 @@
 package cornerfield
 
+import "core:encoding/json"
 import "core:testing"
-import goom "../../goomengine/goom"
+import goom "../../goomengine-next/goom"
 import rl "vendor:raylib"
 
 DT :: f32(1.0 / 60)
@@ -106,6 +107,44 @@ test_away_and_mending :: proc(t: ^testing.T) {
 	f.plots[3].crop, f.seed, f.up[0], f.scale = 99, -4, 77, 0
 	farm_mend(&f)
 	testing.expect(t, f.plots[3].crop == -1 && f.seed == 0 && f.up[0] == 4 && f.scale == 1 && f.up[5] == SPOTS)
+}
+
+@(test)
+test_files :: proc(t: ^testing.T) {
+	testing.expect_value(t, goom.pics_wrong(goom.pic_table("assets", PICS)), "")
+	testing.expect_value(t, goom.sounds_wrong(goom.sound_table("sounds", SOUNDS), "rain"), "")
+	for c, i in CROPS do testing.expect_value(t, crop_pic(i), Pic(int(Pic.Radish) + i))
+	for c, i in CROPS do testing.expect_value(t, goom.lower_name(crop_pic(i)), goom.lower_name(c.name))
+}
+
+// A farm saved before the move to version 2 of the engine is still the same farm.
+@(test)
+test_old_save :: proc(t: ^testing.T) {
+	was := farm_new()
+	was.coins, was.seed, was.up, was.seen, was.corner, was.quiet = 1234, 3, {1, 2, 3, 1, 0, 2}, 1766400000, 2, true
+	was.seeds[3], was.spots[4], was.spots[6] = true, true, true
+	was.plots[7] = {true, 3, .37, .62}
+	text, err := json.marshal(was, {pretty = true}, context.temp_allocator)
+	testing.expect(t, err == nil)
+	f := farm_new()
+	testing.expect(t, goom.save_from(string(text), &f))
+	testing.expect_value(t, f, was)
+}
+
+@(test)
+test_shop :: proc(t: ^testing.T) {
+	g := fresh()
+	defer free(g)
+	click(g, STALL)
+	testing.expect_value(t, goom.ui_wrong(&g.menu, {W, H}), "")
+	click(g, setting_rect(.Sound))
+	testing.expect(t, g.farm.quiet && g.open)
+	click(g, {PANEL.x + 20, PANEL.y + 60, 4, 4}) // the board itself
+	testing.expect(t, g.open)
+	click(g, setting_rect(.Off))
+	testing.expect(t, g.quit)
+	click(g, STALL)
+	testing.expect(t, !g.open)
 }
 
 @(test)
