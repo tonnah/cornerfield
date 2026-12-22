@@ -3,7 +3,7 @@ package cornerfield
 
 import "core:fmt"
 import "core:math"
-import goom "../../goomengine/goom"
+import goom "../../goomengine-next/goom"
 import rl "vendor:raylib"
 
 // From Tessera's apollo palette, like all the pictures.
@@ -19,24 +19,6 @@ RED :: rl.Color{207, 87, 60, 255}
 WATER :: rl.Color{115, 190, 211, 255}
 FOAM :: rl.Color{164, 221, 219, 255}
 WHITE :: rl.Color{235, 237, 233, 255}
-
-Art :: struct {
-	island, tree, mill, stall, bed, mulch, compost, wild, sprinkler, cloud, hen, farmer, butterfly, can, icons, produce: goom.Anim,
-	crops: [8]goom.Anim,
-}
-art: Art
-
-art_load :: proc(dir: string) -> (ok: bool) {
-	get :: proc(dir, name: string) -> goom.Anim {return goom.anim_load(fmt.tprintf("%s/%s.png", dir, name))}
-	art = {
-		island = get(dir, "island"), tree = get(dir, "tree"), mill = get(dir, "mill"), stall = get(dir, "stall"), bed = get(dir, "bed"),
-		mulch = get(dir, "mulch"), compost = get(dir, "compost"), wild = get(dir, "wild"), sprinkler = get(dir, "sprinkler"), cloud = get(dir, "cloud"),
-		hen = get(dir, "hen"), farmer = get(dir, "farmer"), butterfly = get(dir, "butterfly"), can = get(dir, "can"), icons = get(dir, "icons"), produce = get(dir, "produce"),
-	}
-	for c, i in CROPS do art.crops[i] = get(dir, goom.lower_name(c.name))
-	for a in art.crops do if a.tex.id == 0 do return false
-	return art.island.tex.id != 0 && art.farmer.tex.id != 0 && art.icons.tex.id != 0
-}
 
 // ---------------------------------------------------------------- light
 
@@ -60,17 +42,16 @@ glow :: proc(at: rl.Vector2, r: f32, c: rl.Color, strength: f32) {
 
 // ---------------------------------------------------------------- pieces
 
-frame_src :: proc(a: ^goom.Anim, f: int) -> rl.Rectangle {
-	return {f32(f % a.cols) * f32(a.w), f32(f / a.cols) * f32(a.h), f32(a.w), f32(a.h)}
-}
-
-pic :: proc(a: ^goom.Anim, f: int, x, y: f32, tint := rl.WHITE) {
-	rl.DrawTextureRec(a.tex, frame_src(a, f), {math.round(x), math.round(y)}, tint)
-}
+pic :: proc(p: Pic, f: int, x, y: f32, tint := rl.WHITE) {goom.pic(p, {math.round(x), math.round(y)}, f, tint)}
 
 // A picture that leans with the wind, row by row, the more the higher up. `foot` is the row that stays put.
-leaning :: proc(a: ^goom.Anim, f: int, x, y, foot, lean: f32, tint: rl.Color) {
-	src := frame_src(a, f)
+leaning :: proc(p: Pic, f: int, x, y, foot, lean: f32, tint: rl.Color) {
+	a := goom.pic_of(p)
+	if !goom.pic_there(p) {
+		pic(p, f, x, y, tint)
+		return
+	}
+	src := goom.anim_part(a, f)
 	x, y := math.round(x), math.round(y)
 	for r in 0 ..< a.h {
 		up := max(foot - f32(r), 0) / foot
@@ -145,7 +126,7 @@ coin :: proc(x, y: f32) {
 
 // ---------------------------------------------------------------- the whole picture
 
-draw :: proc(g: ^Game) {
+draw :: proc(g: ^Game, _: ^Art) {
 	f := &g.farm
 	t := g.time
 	sun := light(g.hour)
@@ -153,12 +134,12 @@ draw :: proc(g: ^Game) {
 	m := g.input.mouse
 	free := !g.open && !g.placing // the farm answers the mouse
 
-	pic(&art.island, int(t * 6) % 8, 0, 0, sun)
+	pic(.Island, int(t * 6) % 8, 0, 0, sun)
 	if level(f, .Pump) > 0 {
-		pic(&art.mill, int(g.mill * 48) % 12, 182, 22, sun)
+		pic(.Mill, int(g.mill * 48) % 12, 182, 22, sun)
 		if dark > .3 do glow({210, 67}, 9, AMBER, dark)
 	}
-	pic(&art.tree, int(t * 6) % 16, 0, 18, sun)
+	pic(.Tree, int(t * 6) % 16, 0, 18, sun)
 
 	for i in 0 ..< PLOTS do draw_bed(g, i, sun)
 	stood := level(f, .Farmer) == 0
@@ -177,16 +158,17 @@ draw :: proc(g: ^Game) {
 	h := g.hen
 	up := math.sin(h.hop * math.PI) * 9
 	box(h.x - 4, HEN_Y - 1, 9, 2, rl.Fade(INK, .35))
-	goom.anim_draw(&art.hen, h.p, {math.round(h.x) - 8, math.round(HEN_Y - 15 - up)}, sun, h.left)
+	goom.pic_play(Pic.Hen, h.p, {math.round(h.x) - 8, math.round(HEN_Y - 15 - up)}, sun, h.left)
 
 	// the stall
 	lit := goom.point_in(m, STALL) && !g.placing || g.open
-	pic(&art.stall, 0, 188, 96 - (lit ? 1 : 0), lit ? rl.WHITE : sun)
+	pic(.Stall, 0, 188, 96 - (lit ? 1 : 0), lit ? rl.WHITE : sun)
 	if dark > .3 {
 		glow({213, 118}, 26, AMBER, dark * .8)
 		box(212, 111, 3, 4, GOLD)
 		box(213, 112, 1, 2, WHITE)
 	}
+	goom.place("stall", STALL)
 	if can_afford_more(f) && !g.open { // something at the market can be had
 		b := math.abs(math.sin(t * 2.4)) * 3
 		coin(211, 90 - b)
@@ -200,12 +182,12 @@ draw :: proc(g: ^Game) {
 		u := y.t * y.t * (3 - 2 * y.t)
 		to := rl.Vector2{SIGN.x + 12, SIGN.y + 8}
 		p := y.from + (to - y.from) * u - {0, math.sin(u * math.PI) * 34}
-		pic(&art.produce, y.crop, p.x - 7, p.y - 7)
+		pic(.Produce, y.crop, p.x - 7, p.y - 7)
 	}
 	draw_fx(g)
 	if free do draw_hover(g)
 	if g.shop > 0 do draw_shop(g)
-	if g.placing do pic(&art.sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
+	if g.placing do pic(.Sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
 }
 
 can_afford_more :: proc(f: ^Farm) -> bool {
@@ -236,13 +218,14 @@ draw_bed :: proc(g: ^Game, i: int, sun: rl.Color) {
 	f := &g.farm
 	p := f.plots[i]
 	r := plot_rect(i)
+	goom.place(fmt.tprintf("bed%d", i), r)
 	if !p.open do return
 	l := level(f, .Tilth)
-	pic(&art.bed, l * 2, r.x, r.y, sun)
+	pic(.Bed, l * 2, r.x, r.y, sun)
 	// soaks in and dries out in steps, not smoothly: it is pixels
-	if w := math.ceil(g.damp[i] * 4) / 4; w > 0 do pic(&art.bed, l * 2 + 1, r.x, r.y, rl.Fade(sun, min(w * 1.1, 1)))
-	if c := level(f, .Compost); c > 0 do pic(&art.compost, c - 1, r.x, r.y, sun)
-	if c := level(f, .Mulch); c > 0 do pic(&art.mulch, c - 1, r.x, r.y, sun)
+	if w := math.ceil(g.damp[i] * 4) / 4; w > 0 do pic(.Bed, l * 2 + 1, r.x, r.y, rl.Fade(sun, min(w * 1.1, 1)))
+	if c := level(f, .Compost); c > 0 do pic(.Compost, c - 1, r.x, r.y, sun)
+	if c := level(f, .Mulch); c > 0 do pic(.Mulch, c - 1, r.x, r.y, sun)
 }
 
 draw_crop :: proc(g: ^Game, i: int, sun: rl.Color, dark: f32) {
@@ -253,18 +236,17 @@ draw_crop :: proc(g: ^Game, i: int, sun: rl.Color, dark: f32) {
 	t := g.time
 	blow := wind(t, r.x, r.y) + math.sin(t * 17) * g.rustle[i] * 2.4
 	if !p.open {
-		leaning(&art.wild, (i * 7 + i / COLS) % 3, r.x, r.y - 9, 24, blow, sun)
+		leaning(.Wild, (i * 7 + i / COLS) % 3, r.x, r.y - 9, 24, blow, sun)
 		return
 	}
 	if p.crop < 0 do return
-	a := &art.crops[p.crop]
 	age := ripe(p) ? 4 : min(int(p.grow * 4), 3)
 	squash := math.sin(g.pop[i] * math.PI) * .22
 	foot := rl.Vector2{mid.x, r.y + 14}
 	posed := squash > .01
 	if posed do goom.pose_begin(foot, {}, {1 + squash, 1 - squash}, 0)
 	if p.crop == 7 && age == 4 do glow({mid.x, r.y - 7}, 15, WATER, .35 + dark * .8)
-	leaning(a, age, r.x, r.y - 17, 31, blow * (age == 0 ? .4 : 1), p.crop == 7 && age >= 3 ? goom.mix(sun, rl.WHITE, .7) : sun)
+	leaning(crop_pic(p.crop), age, r.x, r.y - 17, 31, blow * (age == 0 ? .4 : 1), p.crop == 7 && age >= 3 ? goom.mix(sun, rl.WHITE, .7) : sun)
 	if posed do goom.pose_end()
 	if age == 4 { // a glint that wanders over what is ripe
 		u := math.mod(t * .6 + f32(i) * .37, 1)
@@ -297,7 +279,8 @@ draw_farmer :: proc(g: ^Game, sun: rl.Color) {
 	t := g.time
 	x, y := math.round(h.at.x), math.round(h.at.y)
 	box(x - 5, y - 1, 11, 2, rl.Fade(INK, .35))
-	goom.anim_draw(&art.farmer, g.hand_p, {x - 11, y - 24}, sun, h.left)
+	goom.pic_play(Pic.Farmer, g.hand_p, {x - 11, y - 24}, sun, h.left)
+	goom.place("farmer", farmer_rect(&h))
 	way: f32 = h.left ? -1 : 1
 	if h.busy > 0 && h.chore == .Water do for k in 0 ..< 7 {
 		v := math.mod(t * 2.6 + f32(k) * .37, 1)
@@ -322,7 +305,7 @@ draw_spot :: proc(g: ^Game, i: int, sun: rl.Color) {
 	t := g.time
 	if f.spots[i] {
 		on := spraying(f)
-		pic(&art.sprinkler, on ? int(t * 14) % 4 : 0, at.x - 5, at.y - 11, sun)
+		pic(.Sprinkler, on ? int(t * 14) % 4 : 0, at.x - 5, at.y - 11, sun)
 		if on do for k in 0 ..< 26 { // drops on their way out in circles
 			u := math.mod(t * 1.5 + f32(k) * .381, 1)
 			a := f32(k) * 2.4 + t * 3
@@ -331,6 +314,7 @@ draw_spot :: proc(g: ^Game, i: int, sun: rl.Color) {
 			box(p.x, p.y, 1, u > .6 ? 2 : 1, k % 3 == 0 ? WHITE : k % 3 == 1 ? FOAM : WATER)
 		}
 	} else if g.placing && spot_free(f, i) {
+		goom.place(fmt.tprintf("spot%d", i), spot_rect(i))
 		near := goom.point_in(g.input.mouse, spot_rect(i))
 		if near do for p in spot_plots(i) do if f.plots[p].open {
 			r := plot_rect(p)
@@ -351,7 +335,7 @@ draw_life :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 		s := f32(k) * 2.1
 		x := 120 + math.sin(t * .21 + s) * 88 + math.sin(t * .9 + s * 3) * 9
 		y := 88 + math.sin(t * .33 + s * 2) * 24 + math.sin(t * 2.3 + s) * 4
-		goom.anim_draw(&art.butterfly, {clip = "fly", time = t + s}, {math.round(x), math.round(y)}, k == 1 ? {164, 221, 255, 255} : k == 2 ? {255, 190, 225, 255} : sun)
+		goom.pic_play(Pic.Butterfly, {clip = "fly", time = t + s}, {math.round(x), math.round(y)}, k == 1 ? {164, 221, 255, 255} : k == 2 ? {255, 190, 225, 255} : sun)
 	}
 	if dark > .4 do for k in 0 ..< 14 {
 		s := f32(k) * 1.7
@@ -381,6 +365,7 @@ draw_face :: proc(g: ^Game) {
 	box(60, 153, 173, 1, WOOD)
 	for c, i in CROPS {
 		r := pouch_rect(i)
+		goom.place(goom.lower_name(c.name), r)
 		over := goom.point_in(g.input.mouse, r) && !g.placing
 		held := f.seed == i
 		x, y := r.x, r.y + (held ? 0 : over ? 1 : 2)
@@ -394,9 +379,9 @@ draw_face :: proc(g: ^Game) {
 		box(x + 1, y + 17, 18, 2, held ? rl.Color{215, 181, 148, 255} : have ? WOOD : WOOD_DARK)
 		if held do box(x + 3, y + 4, 14, 1, WHITE)
 		if have {
-			pic(&art.produce, i, x + 3, y + 4)
+			pic(.Produce, i, x + 3, y + 4)
 		} else {
-			pic(&art.produce, i, x + 3, y + 3, {30, 16, 34, 255})
+			pic(.Produce, i, x + 3, y + 3, {30, 16, 34, 255})
 			p := money(c.open)
 			digits_o(p, x + 10, y + 15, f.coins >= c.open ? GOLD : CREAM)
 		}
@@ -418,7 +403,7 @@ draw_rain :: proc(g: ^Game, sun: rl.Color) {
 		if v > .95 do box(px - 1, ground, 3, 1, FOAM)
 		else do box(px, py, 1, 4, rl.Fade(k % 2 == 0 ? FOAM : WATER, .75))
 	}
-	for k in 0 ..< 3 do pic(&art.cloud, 0, x + f32(k) * 52 - 40, 2 + f32(k % 2) * 5 + math.sin(g.time + f32(k)) * 1.2, goom.mix(sun, {150, 165, 190, 255}, .5))
+	for k in 0 ..< 3 do pic(.Cloud, 0, x + f32(k) * 52 - 40, 2 + f32(k % 2) * 5 + math.sin(g.time + f32(k)) * 1.2, goom.mix(sun, {150, 165, 190, 255}, .5))
 }
 
 draw_water :: proc(g: ^Game) {
@@ -427,7 +412,7 @@ draw_water :: proc(g: ^Game) {
 		tilt := -math.sin(min(u * 1.6, 1) * math.PI * .5) * 28
 		at := p.at + {4, -34 + (1 - goom.ease_back(min(u * 5, 1))) * 6}
 		goom.pose_begin(at + {11, 9}, {}, {1, 1}, tilt)
-		pic(&art.can, 0, at.x, at.y, rl.Fade(rl.WHITE, min(p.t * 6, 1)))
+		pic(.Can, 0, at.x, at.y, rl.Fade(rl.WHITE, min(p.t * 6, 1)))
 		goom.pose_end()
 		if u > .15 && u < .85 do for k in 0 ..< 14 {
 			v := math.mod(u * 5 + f32(k) * .37, 1)
@@ -501,56 +486,69 @@ corners :: proc(r: rl.Rectangle, c: rl.Color) {
 }
 
 draw_shop :: proc(g: ^Game) {
-	f := &g.farm
-	m := g.input.mouse
 	s := goom.ease_back(g.shop)
 	goom.pose_begin({PANEL.x + PANEL.width / 2, PANEL.y + PANEL.height}, {}, {1, max(s, .02)}, 0)
 	defer goom.pose_end()
 	board(PANEL.x, PANEL.y, PANEL.width, PANEL.height)
-	shown := false
-	for u in Upgrade {
-		r := card_rect(u)
-		cost, more := price(f, u)
-		over := g.open && goom.point_in(m, r)
-		can := more && f.coins >= cost
-		box(r.x, r.y, r.width, r.height, INK)
-		box(r.x + 1, r.y + 1, r.width - 2, r.height - 2, over ? CREAM : can ? WOOD_LIGHT : WOOD_DARK)
-		pic(&art.icons, u == .Farmer ? 12 : int(u), r.x + 4, r.y + (over ? 3 : 4))
-		n, l := len(UPGRADES[u].prices), level(f, u)
-		pw := f32(n) * (n > 4 ? 2 : 4) - (n > 4 ? 0 : 1)
-		px := math.floor(r.x + (r.width - pw) / 2)
-		for k in 0 ..< n {
-			c := k < l ? GREEN : INK
-			if n > 4 do box(px + f32(k) * 2, r.y + 24, 1, 3, c)
-			else do box(px + f32(k) * 4, r.y + 24, 3, 3, c)
-		}
-		if more {
-			p := money(cost)
-			digits_o(p, r.x + r.width / 2 + .5, r.y + 32, can ? GOLD : RED)
-		} else {
-			for k in 0 ..< 3 do box(r.x + 8 + f32(k), r.y + 33 + f32(k), 1, 2, GREEN)
-			for k in 0 ..< 5 do box(r.x + 11 + f32(k), r.y + 34 - f32(k), 1, 2, GREEN)
-		}
-		if over {
-			shown = true
-			goom.txt(UPGRADES[u].name, PANEL.x + 8, PANEL.y + 49, GOLD)
-			goom.txt(u == .Farmer ? FARMER_SAYS[l] : UPGRADES[u].says, PANEL.x + 8, PANEL.y + 60, CREAM)
-		}
-	}
-	if !shown do for n, i in f.picked { // what has been brought in so far
+	said := Said{g = g}
+	u := goom.ui_draw(&g.menu, shop_look, &said)
+	shop(&u, g)
+	goom.ui_end(&u)
+	if !said.card do for n, i in g.farm.picked { // what has been brought in so far
 		x := PANEL.x + 12 + f32(i) * 21
-		pic(&art.produce, i, x, PANEL.y + 47, n > 0 ? rl.WHITE : {30, 16, 34, 255})
+		pic(.Produce, i, x, PANEL.y + 47, n > 0 ? rl.WHITE : {30, 16, 34, 255})
 		if n > 0 do digits(money(n), x + 7 - math.floor(digits_w(money(n)) / 2), PANEL.y + 64, CREAM)
 	}
-	for q in Setting {
-		r := setting_rect(q)
-		i := 6
-		switch q {
-		case .Size:  i = 6
-		case .Sound: i = f.quiet ? 8 : 7
-		case .Pin:   i = f.unpinned ? 10 : 9
-		case .Off:   i = 11
-		}
-		pic(&art.icons, i, r.x + 1, r.y + 3, goom.point_in(m, r) ? GOLD : CREAM)
+}
+
+Said :: struct {
+	g:    ^Game,
+	card: bool, // a card's name stands where the harvest would
+}
+
+shop_look :: proc(p: goom.Part, data: rawptr) {
+	said := (^Said)(data)
+	if p.kind != .Button do return
+	if p.tag < len(Upgrade) {
+		draw_card(said.g, Upgrade(p.tag), p.r, p.hot)
+		said.card ||= p.hot
+	} else do draw_setting(&said.g.farm, Setting(p.tag - len(Upgrade)), p.r, p.hot)
+}
+
+draw_card :: proc(g: ^Game, u: Upgrade, r: rl.Rectangle, over: bool) {
+	f := &g.farm
+	cost, more := price(f, u)
+	can := more && f.coins >= cost
+	box(r.x, r.y, r.width, r.height, INK)
+	box(r.x + 1, r.y + 1, r.width - 2, r.height - 2, over ? CREAM : can ? WOOD_LIGHT : WOOD_DARK)
+	pic(.Icons, u == .Farmer ? 12 : int(u), r.x + 4, r.y + (over ? 3 : 4))
+	n, l := len(UPGRADES[u].prices), level(f, u)
+	pw := f32(n) * (n > 4 ? 2 : 4) - (n > 4 ? 0 : 1)
+	px := math.floor(r.x + (r.width - pw) / 2)
+	for k in 0 ..< n {
+		c := k < l ? GREEN : INK
+		if n > 4 do box(px + f32(k) * 2, r.y + 24, 1, 3, c)
+		else do box(px + f32(k) * 4, r.y + 24, 3, 3, c)
 	}
+	if more {
+		digits_o(money(cost), r.x + r.width / 2 + .5, r.y + 32, can ? GOLD : RED)
+	} else {
+		for k in 0 ..< 3 do box(r.x + 8 + f32(k), r.y + 33 + f32(k), 1, 2, GREEN)
+		for k in 0 ..< 5 do box(r.x + 11 + f32(k), r.y + 34 - f32(k), 1, 2, GREEN)
+	}
+	if over {
+		goom.txt(UPGRADES[u].name, PANEL.x + 8, PANEL.y + 49, GOLD)
+		goom.txt(u == .Farmer ? FARMER_SAYS[l] : UPGRADES[u].says, PANEL.x + 8, PANEL.y + 60, CREAM)
+	}
+}
+
+draw_setting :: proc(f: ^Farm, q: Setting, r: rl.Rectangle, over: bool) {
+	i := 6
+	switch q {
+	case .Size:  i = 6
+	case .Sound: i = f.quiet ? 8 : 7
+	case .Pin:   i = f.unpinned ? 10 : 9
+	case .Off:   i = 11
+	}
+	pic(.Icons, i, r.x + 1, r.y + 3, over ? GOLD : CREAM)
 }

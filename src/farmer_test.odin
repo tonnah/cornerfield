@@ -1,8 +1,7 @@
 package cornerfield
 
-import "core:encoding/json"
 import "core:testing"
-import goom "../../goomengine/goom"
+import goom "../../goomengine-next/goom"
 
 @(private = "file")
 hired :: proc(lvl: int) -> ^Game {
@@ -91,9 +90,9 @@ test_farmer_works_while_away :: proc(t: ^testing.T) {
 
 // A save from before there was a farmer.
 @(test)
-test_old_save :: proc(t: ^testing.T) {
+test_save_without_a_farmer :: proc(t: ^testing.T) {
 	f := farm_new()
-	err := json.unmarshal(transmute([]byte)string(`{"version":1,"coins":78,"up":[2,2,1,1,1,4],"spots":[true,false,false,true,true,true,false,false]}`), &f, allocator = context.temp_allocator)
+	ok := goom.save_from(string(`{"version":1,"coins":78,"up":[2,2,1,1,1,4],"spots":[true,false,false,true,true,true,false,false]}`), &f)
 	farm_mend(&f)
-	testing.expect(t, err == nil && f.coins == 78 && f.up == {2, 2, 1, 1, 1, 4, 0})
+	testing.expect(t, ok && f.coins == 78 && f.up == {2, 2, 1, 1, 1, 4, 0})
 }
