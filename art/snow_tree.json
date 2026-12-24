@@ -1,0 +1,17 @@
+{
+ "size": [
+  64,
+  96
+ ],
+ "fps": 6,
+ "frames": 16,
+ "out": "../assets/snow_tree.png",
+ "layers": [
+  {
+   "name": "snow_tree",
+   "strip": "parts/snow_tree.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

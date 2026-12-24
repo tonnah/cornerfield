@@ -3,6 +3,7 @@ package cornerfield
 
 import "core:math"
 import "core:math/rand"
+import "core:strings"
 import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
@@ -106,10 +107,12 @@ Setting :: enum {
 	Size,
 	Sound,
 	Pin,
+	Weather,
 	Off,
 }
-SETTINGS := [Setting]string{.Size = "Size", .Sound = "Sound", .Pin = "On top", .Off = "Close"}
-setting_rect :: proc(s: Setting) -> rl.Rectangle {return {203, 6 + f32(int(s)) * 16, 13, 14}}
+SETTINGS := [Setting]string{.Size = "Size", .Sound = "Sound", .Pin = "On top", .Weather = "Weather", .Off = "Close"}
+setting_rect :: proc(s: Setting) -> rl.Rectangle {return {203, 6 + f32(int(s)) * 13, 13, 13}}
+TOWN :: rl.Rectangle{PANEL.x + 8, PANEL.y + 48, 166, 13} // where the town is typed
 
 // ---------------------------------------------------------------- state
 
@@ -137,6 +140,7 @@ Farm :: struct {
 	scale:     int,
 	quiet:     bool,
 	unpinned:  bool,
+	place:     Place, // whose weather it has
 }
 
 Snd :: enum {
@@ -151,6 +155,7 @@ Snd :: enum {
 	Spray,
 	Cluck,
 	Tick,
+	Thunder,
 }
 
 SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
@@ -173,6 +178,10 @@ Pic :: enum {
 	Can,
 	Icons,
 	Produce,
+	Snow_Island, // laid over the picture of that name
+	Snow_Tree,
+	Snow_Mill,
+	Snow_Stall,
 	Radish,
 	Carrot,
 	Tomato,
@@ -221,6 +230,16 @@ Game :: struct {
 	sounds:  goom.Sfx_Queue,
 	time:    f32,
 	hour:    f32, // of the real day; main sets it
+	moon:    f32, // its phase; main too
+	sky:     Weather, // the last that was heard
+	air:     Air, // as shown
+	flash:   f32, // lightning, 1..0
+	bolt:    f32, // seconds until the next
+	bolt_x:  f32,
+	asking:  bool, // the stall has a line to type a town in
+	looking: Looking,
+	town:    [48]u8,
+	town_n:  int,
 	shop:    f32, // how far the panel is open
 	open:    bool,
 	menu:    goom.Menu, // the stall's cards and settings
@@ -275,6 +294,7 @@ farm_mend :: proc(f: ^Farm) {
 	f.spray = clamp(f.spray, 0, EVERY[0] + SPRAY_SECS)
 	f.scale = clamp(f.scale, 1, 4)
 	f.corner = clamp(f.corner, 0, 3)
+	f.place.n = clamp(f.place.n, 0, len(f.place.name))
 }
 
 game_init :: proc(g: ^Game, f: Farm) {
@@ -282,7 +302,8 @@ game_init :: proc(g: ^Game, f: Farm) {
 	g.dry_for = 150 + rand.float32() * 200
 	g.hand = hand_new()
 	g.hen = {x = 70, to = 120, rest = 2}
-	g.hour = 12
+	g.hour, g.moon = 12, .5
+	g.air = air_for({})
 	for p, i in f.plots do g.damp[i] = p.wet
 }
 
@@ -368,21 +389,11 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	g.shy = max(g.shy - dt * 3, 0)
 
 	sprayed := spraying(f)
-	farm_step(f, &g.hand, dt, g.rain > 0 && g.rain < RAIN_SECS - 3)
+	sky_step(g, dt)
+	farm_step(f, &g.hand, dt, raining(g) > .1)
 	if spraying(f) && !sprayed && g.near > 0 do say(g, .Spray, gain = .5)
 	farmer_show(g, dt)
-	g.mill += dt * (.12 + .12 * f32(level(f, .Pump))) * (spraying(f) ? 1.6 : 1)
-
-	// a cloud comes by now and then
-	if g.rain > 0 {
-		g.rain = max(g.rain - dt, 0)
-	} else {
-		g.dry_for -= dt
-		if g.dry_for <= 0 {
-			g.rain = RAIN_SECS
-			g.dry_for = 280 + rand.float32() * 300
-		}
-	}
+	g.mill += dt * (.12 + .12 * f32(level(f, .Pump))) * (spraying(f) ? 1.6 : 1) * g.air.blow
 
 	speed := (math.abs(in_.mouse.x - was.x) + math.abs(in_.mouse.y - was.y)) / max(dt, .001) // pixels a second
 	for i in 0 ..< PLOTS {
@@ -414,10 +425,10 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 		u := goom.ui_act(&g.menu, in_, dt)
 		shop(&u, g)
 		goom.ui_end(&u)
-	} else do g.menu = {}
+	} else do g.menu, g.asking = {}, false
 	if in_.click && !in_shop do press(g, in_)
 	else if in_.down && g.hold != .None do carry_on(g, in_)
-	if in_.escape || in_.right {
+	if in_.escape && !g.menu.busy || in_.right {
 		g.placing = false
 		g.open = false
 	}
@@ -443,9 +454,17 @@ wants_hand :: proc(f: ^Farm, m: rl.Vector2) -> bool {
 	return false
 }
 
+// How menu.odin numbers the part with this label: so that it can be typed in at once. If that changes, it takes a click.
+town_id :: proc() -> u32 {
+	id := u32(2166136261)
+	for c in transmute([]u8)string("Town") do id = (id ~ u32(c)) * 16777619
+	return id
+}
+
 // What is in the stall: run by the rules, and by the drawing (view.odin), which shows a card or a setting by its tag.
 shop :: proc(u: ^goom.Ui, g: ^Game) {
 	f := &g.farm
+	opened := false
 	for up in Upgrade do if goom.ui_button(u, card_rect(up), UPGRADES[up].name, tag = int(up)) do buy(g, up)
 	for s in Setting {
 		if !goom.ui_button(u, setting_rect(s), SETTINGS[s], tag = len(Upgrade) + int(s)) do continue
@@ -459,9 +478,23 @@ shop :: proc(u: ^goom.Ui, g: ^Game) {
 		case .Pin:
 			f.unpinned = !f.unpinned
 			g.placed = true
+		case .Weather:
+			g.asking = !g.asking
+			if g.looking != .Yes do g.looking = .No
+			g.town, g.town_n = f.place.name, f.place.n
+			opened = g.asking
 		case .Off: g.quit = true
 		}
 	}
+	if !g.asking do return
+	enter := u.acts && u.menu.typing == town_id() && u.in_.enter
+	if goom.ui_text(u, TOWN, "Town", g.town[:], &g.town_n, {take = proc(c: rune) -> rune {return c < ' ' ? 0 : c}}) && g.looking != .Yes do g.looking = .No
+	if opened do u.menu.typing, u.menu.edit = town_id(), goom.text_begin(g.town_n) // after the box saw the click, which was not on it
+	if !enter || g.looking == .Yes do return
+	if strings.trim_space(string(g.town[:g.town_n])) == "" { // the farm is nowhere again
+		f.place, g.sky, g.asking = {}, {}, false
+		g.dirty = true
+	} else do g.looking = .Yes // net.odin sees to it
 }
 
 press :: proc(g: ^Game, in_: goom.Input) {

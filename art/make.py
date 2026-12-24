@@ -54,3 +54,9 @@ frames('farmer', world.farmer(), [{'name': n, 'from': a, 'to': b} for n, a, b in
 frames('butterfly', [world.butterfly(f) for f in range(3)], [{'name': 'fly', 'from': 0, 'to': 2, 'mode': 'PingPong'}], fps=14)
 frames('can', [world.can()])
 frames('icons', world.icons())
+
+# snow, over pictures that are finished by now
+from PIL import Image
+for name, w in (('island', 240), ('tree', 64), ('mill', 56), ('stall', 50)):
+    sheet = Image.open(f'../assets/{name}.png').convert('RGBA')
+    frames(f'snow_{name}', world.snowed(sheet, w, name == 'island'), fps=6)

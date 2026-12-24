@@ -1,0 +1,17 @@
+{
+ "size": [
+  56,
+  80
+ ],
+ "fps": 6,
+ "frames": 12,
+ "out": "../assets/snow_mill.png",
+ "layers": [
+  {
+   "name": "snow_mill",
+   "strip": "parts/snow_mill.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

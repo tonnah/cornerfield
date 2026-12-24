@@ -1,0 +1,17 @@
+{
+ "size": [
+  50,
+  50
+ ],
+ "fps": 6,
+ "frames": 2,
+ "out": "../assets/snow_stall.png",
+ "layers": [
+  {
+   "name": "snow_stall",
+   "strip": "parts/snow_stall.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

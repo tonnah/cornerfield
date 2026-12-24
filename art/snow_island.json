@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 6,
+ "frames": 8,
+ "out": "../assets/snow_island.png",
+ "layers": [
+  {
+   "name": "snow_island",
+   "strip": "parts/snow_island.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

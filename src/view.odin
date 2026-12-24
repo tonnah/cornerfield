@@ -22,18 +22,22 @@ WHITE :: rl.Color{235, 237, 233, 255}
 
 // ---------------------------------------------------------------- light
 
-// 0 by day, 1 in the middle of the night.
-night :: proc(hour: f32) -> f32 {
-	if hour < 12 do return 1 - goom.smooth((hour - 5) / 2.5)
-	return goom.smooth((hour - 18.5) / 3)
+dark_now :: proc(g: ^Game) -> f32 {
+	rise, set := sun_hours(g.farm.place)
+	return night(g.hour, rise, set)
 }
 
-// What the hour does to every colour outdoors.
-light :: proc(hour: f32) -> rl.Color {
-	n := night(hour)
-	c := goom.mix(rl.WHITE, {112, 124, 190, 255}, n)
-	low := max(0, 1 - abs(hour - 18.8) / 1.6) * .8 + max(0, 1 - abs(hour - 6.6) / 1.2) * .6 // the sun is low: gold
-	return goom.mix(c, {255, 205, 160, 255}, min(low, 1) * .8)
+// What the hour and the weather do to every colour outdoors.
+light :: proc(g: ^Game) -> rl.Color {
+	if g.flash > .55 do return rl.WHITE
+	rise, set := sun_hours(g.farm.place)
+	low: f32 // the sun is low: gold
+	for h in ([3]f32{g.hour - 24, g.hour, g.hour + 24}) do low = max(low, max(0, 1 - abs(h - set + .4) / 1.4) * .8, max(0, 1 - abs(h - rise - .3) / 1.1) * .6)
+	a := g.air
+	dull := clamp(a.cloud - .35, 0, 1) * .75 + raining(g) * .4
+	c := goom.mix(rl.WHITE, {176, 190, 212, 255}, min(dull, 1))
+	c = goom.mix(c, {255, 205, 160, 255}, low * .8 * (1 - min(dull, 1) * .8))
+	return goom.mix(c, {112, 124, 190, 255}, night(g.hour, rise, set))
 }
 
 glow :: proc(at: rl.Vector2, r: f32, c: rl.Color, strength: f32) {
@@ -129,17 +133,22 @@ coin :: proc(x, y: f32) {
 draw :: proc(g: ^Game, _: ^Art) {
 	f := &g.farm
 	t := g.time
-	sun := light(g.hour)
-	dark := night(g.hour)
+	sun := light(g)
+	dark := dark_now(g)
 	m := g.input.mouse
 	free := !g.open && !g.placing // the farm answers the mouse
 
+	draw_sky(g, sun, dark)
+	white := rl.Fade(sun, g.air.lies)
 	pic(.Island, int(t * 6) % 8, 0, 0, sun)
+	pic(.Snow_Island, int(t * 6) % 8, 0, 0, white)
 	if level(f, .Pump) > 0 {
 		pic(.Mill, int(g.mill * 48) % 12, 182, 22, sun)
+		pic(.Snow_Mill, int(g.mill * 48) % 12, 182, 22, white)
 		if dark > .3 do glow({210, 67}, 9, AMBER, dark)
 	}
 	pic(.Tree, int(t * 6) % 16, 0, 18, sun)
+	pic(.Snow_Tree, int(t * 6) % 16, 0, 18, white)
 
 	for i in 0 ..< PLOTS do draw_bed(g, i, sun)
 	stood := level(f, .Farmer) == 0
@@ -163,6 +172,7 @@ draw :: proc(g: ^Game, _: ^Art) {
 	// the stall
 	lit := goom.point_in(m, STALL) && !g.placing || g.open
 	pic(.Stall, 0, 188, 96 - (lit ? 1 : 0), lit ? rl.WHITE : sun)
+	pic(.Snow_Stall, 0, 188, 96 - (lit ? 1 : 0), white)
 	if dark > .3 {
 		glow({213, 118}, 26, AMBER, dark * .8)
 		box(212, 111, 3, 4, GOLD)
@@ -234,7 +244,7 @@ draw_crop :: proc(g: ^Game, i: int, sun: rl.Color, dark: f32) {
 	r := plot_rect(i)
 	mid := plot_middle(i)
 	t := g.time
-	blow := wind(t, r.x, r.y) + math.sin(t * 17) * g.rustle[i] * 2.4
+	blow := wind(t, r.x, r.y) * g.air.blow + g.air.lean + math.sin(t * 17) * g.rustle[i] * 2.4
 	if !p.open {
 		leaning(.Wild, (i * 7 + i / COLS) % 3, r.x, r.y - 9, 24, blow, sun)
 		return
@@ -331,13 +341,14 @@ draw_spot :: proc(g: ^Game, i: int, sun: rl.Color) {
 // Butterflies by day, fireflies by night.
 draw_life :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 	t := g.time
-	if dark < .4 && g.rain == 0 do for k in 0 ..< 3 {
+	mild := (!g.sky.known || g.sky.temp >= 8) && raining(g) < .05 && g.air.snow < .05
+	if dark < .4 && mild do for k in 0 ..< 3 {
 		s := f32(k) * 2.1
 		x := 120 + math.sin(t * .21 + s) * 88 + math.sin(t * .9 + s * 3) * 9
 		y := 88 + math.sin(t * .33 + s * 2) * 24 + math.sin(t * 2.3 + s) * 4
 		goom.pic_play(Pic.Butterfly, {clip = "fly", time = t + s}, {math.round(x), math.round(y)}, k == 1 ? {164, 221, 255, 255} : k == 2 ? {255, 190, 225, 255} : sun)
 	}
-	if dark > .4 do for k in 0 ..< 14 {
+	if dark > .4 && mild do for k in 0 ..< 14 {
 		s := f32(k) * 1.7
 		b := math.sin(t * 1.1 + s * 2.3)
 		if b < 0 do continue
@@ -388,22 +399,104 @@ draw_face :: proc(g: ^Game) {
 	}
 }
 
+// Behind the farm: the sun or the moon on their way, stars, clouds.
+draw_sky :: proc(g: ^Game, sun: rl.Color, dark: f32) {
+	t := g.time
+	a := g.air
+	clear := 1 - clamp(max(a.cloud * 1.25 - .25, a.fog, raining(g)), 0, 1)
+	arc :: proc(u: f32) -> rl.Vector2 {return {math.round(38 + u * 158), math.round(92 - math.sin(u * math.PI) * 78)}}
+	disc :: proc(at: rl.Vector2, r: int, c: rl.Color, shadow: f32 = 0) { // shadow: how much of the moon is dark, from the left if positive
+		for y in -r ..= r {
+			w := math.round(math.sqrt(f32(r * r - y * y) + f32(r) * .6))
+			x0, x1 := -w, w + 1
+			if shadow > 0 do x0 = math.round(-w + (2 * w + 1) * shadow)
+			if shadow < 0 do x1 = math.round(w + 1 + (2 * w + 1) * shadow)
+			if x1 > x0 do box(at.x + x0, at.y + f32(y), x1 - x0, 1, c)
+		}
+	}
+	if dark > .3 do for k in 0 ..< 22 {
+		s := f32(k)
+		b := (math.sin(t * (.7 + f32(k % 5) * .23) + s * 2.4) * .3 + .7) * (dark - .3) / .7 * clear
+		x, y := math.mod(s * 61.8 + 14, W - 16) + 8, math.mod(s * 23.7, 64) + 4
+		box(x, y, 1, 1, rl.Fade(k % 4 == 0 ? FOAM : WHITE, b))
+		if k % 7 == 0 { // the bright ones
+			box(x - 1, y, 3, 1, rl.Fade(FOAM, b * .5))
+			box(x, y - 1, 1, 3, rl.Fade(FOAM, b * .5))
+		}
+	}
+	rise, set := sun_hours(g.farm.place)
+	if u, up := way_over(g.hour, rise, set); up && clear > 0 {
+		at := arc(u)
+		low := abs(u - .5) * 2
+		glow(at, 17, GOLD, .55 * clear)
+		disc(at, 7, rl.Fade(goom.mix(GOLD, AMBER, low * low), clear))
+		disc(at - {1, 1}, 4, rl.Fade(goom.mix({250, 233, 180, 255}, GOLD, low * low), clear))
+	}
+	if u, up := way_over(g.hour, moon_hours(g.moon)); up && dark > 0 {
+		at := arc(u)
+		full := 1 - abs(g.moon - .5) * 2
+		seen := dark * (.25 + .75 * clear)
+		glow(at, 14, FOAM, .4 * full * seen)
+		disc(at, 6, rl.Fade({70, 82, 110, 255}, seen * .5))
+		disc(at, 6, rl.Fade(WHITE, seen), g.moon < .5 ? 1 - full : full - 1) // it fills from the right
+		if full > .6 {
+			box(at.x - 1, at.y - 2, 2, 2, rl.Fade({168, 181, 178, 255}, seen))
+			box(at.x + 1, at.y + 2, 2, 1, rl.Fade({168, 181, 178, 255}, seen))
+		}
+	}
+	if g.flash > 0 { // a crooked line down to the hills
+		x := g.bolt_x
+		for y := f32(18); y < 84; y += 6 {
+			to := x + (int(y / 6) % 2 == 0 ? 6 : -5) + math.round(math.sin(y * 7.3 + g.bolt_x) * 3)
+			for k in 0 ..< 6 do box(x + (to - x) * f32(k) / 6, y + f32(k), y < 54 ? 2 : 1, 1, rl.Fade(WHITE, g.flash))
+			x = to
+		}
+	}
+	WIDE :: 72
+	n := int(math.ceil(a.cloud * 4 - .3))
+	way: f32 = a.lean < 0 ? -1 : 1
+	c := goom.mix(sun, goom.mix(sun, {110, 122, 150, 255}, .6), clamp(raining(g) + a.snow * .3, 0, 1))
+	for k in 0 ..< n {
+		x := math.mod(f32(k) * 131 + way * t * (1 + a.blow * 1.6) + 1e5 * (W + WIDE), W + WIDE) - WIDE
+		edge := clamp(min(x + WIDE, W - x) / 60, 0, 1) // comes out of nothing: the window ends here, the desktop does not
+		some := clamp(a.cloud * 4 - .3 - f32(k), 0, 1)
+		pic(.Cloud, 0, x, 3 + f32(k * 5 % 4) * 4 + math.sin(t * .4 + f32(k)) * 1.2, rl.Fade(c, .92 * edge * some))
+	}
+}
+
+// What comes down, and fog.
 draw_rain :: proc(g: ^Game, sun: rl.Color) {
-	if g.rain <= 0 do return
-	u := 1 - g.rain / RAIN_SECS
-	x := -80 + u * (W + 90)
-	wet := clamp(min(u * 8 - .8, (1 - u) * 8), 0, 1)
-	for k in 0 ..< int(90 * wet) {
+	a := g.air
+	slant: f32 = a.lean < 0 || !g.sky.known ? -10 : 10
+	slant *= .4 + a.blow * .6
+	for k in 0 ..< int(90 * raining(g)) {
 		s := f32(k)
 		v := math.mod(g.time * (1.5 + f32(k % 4) * .12) + s * .618, 1)
-		px := math.mod(s * 37.7, W - 8) + 4 - v * 10
+		px := math.mod(s * 37.7, W - 8) + 4 + v * slant
 		ground := 88 + math.mod(s * 23.3, 56)
 		py := v * ground
-		if px < 2 do continue
+		if px < 2 || px > W - 2 do continue
 		if v > .95 do box(px - 1, ground, 3, 1, FOAM)
 		else do box(px, py, 1, 4, rl.Fade(k % 2 == 0 ? FOAM : WATER, .75))
 	}
-	for k in 0 ..< 3 do pic(.Cloud, 0, x + f32(k) * 52 - 40, 2 + f32(k % 2) * 5 + math.sin(g.time + f32(k)) * 1.2, goom.mix(sun, {150, 165, 190, 255}, .5))
+	for k in 0 ..< int(100 * a.snow) {
+		s := f32(k)
+		v := math.mod(g.time * (.13 + f32(k % 5) * .022) + s * .618, 1)
+		px := math.mod(s * 37.7 + v * a.lean * 40 + math.sin(g.time * .9 + s) * 3 + W * 4, W - 6) + 3
+		py := v * (90 + math.mod(s * 23.3, 56))
+		big: f32 = k % 4 == 0 ? 2 : 1
+		box(px, py, big, big, rl.Fade(goom.mix(sun, WHITE, .4), min((1 - v) * 8, 1)))
+	}
+	if a.fog > .02 do for k in 0 ..< 9 {
+		s := f32(k)
+		x := math.mod(s * 71 + g.time * (1.5 + f32(k % 3)), W + 140) - 70
+		y := 84 + math.mod(s * 19, 58)
+		for r in 0 ..< 3 do rl.DrawEllipse(i32(x), i32(y), 62 - f32(r) * 14, 9 - f32(r) * 2, rl.Fade(goom.mix(sun, {199, 207, 204, 255}, .5), .16 * a.fog))
+	}
+	if g.rain > 0 {
+		x := -80 + (1 - g.rain / RAIN_SECS) * (W + 90)
+		for k in 0 ..< 3 do pic(.Cloud, 0, x + f32(k) * 52 - 40, 2 + f32(k % 2) * 5 + math.sin(g.time + f32(k)) * 1.2, goom.mix(sun, {150, 165, 190, 255}, .5))
+	}
 }
 
 draw_water :: proc(g: ^Game) {
@@ -494,28 +587,58 @@ draw_shop :: proc(g: ^Game) {
 	u := goom.ui_draw(&g.menu, shop_look, &said)
 	shop(&u, g)
 	goom.ui_end(&u)
-	if !said.card do for n, i in g.farm.picked { // what has been brought in so far
+	if g.asking do draw_looking(g)
+	else if said.weather do draw_weather_line(g)
+	else if !said.card do for n, i in g.farm.picked { // what has been brought in so far
 		x := PANEL.x + 12 + f32(i) * 21
 		pic(.Produce, i, x, PANEL.y + 47, n > 0 ? rl.WHITE : {30, 16, 34, 255})
 		if n > 0 do digits(money(n), x + 7 - math.floor(digits_w(money(n)) / 2), PANEL.y + 64, CREAM)
 	}
 }
 
+draw_looking :: proc(g: ^Game) {
+	says, dots := "Weather by Open-Meteo.com", "Looking..."
+	switch g.looking {
+	case .No:
+	case .Yes:     says = dots[:8 + int(g.time * 3) % 3]
+	case .Missing: says = "No such town"
+	case .Nobody:  says = "No connection"
+	}
+	goom.txt(says, PANEL.x + 8, PANEL.y + 62, g.looking == .No ? WOOD_LIGHT : GOLD)
+}
+
+draw_weather_line :: proc(g: ^Game) {
+	p := &g.farm.place
+	goom.txt(p.known ? string(p.name[:p.n]) : "Weather outside", PANEL.x + 8, PANEL.y + 49, GOLD)
+	goom.txt(g.sky.known ? fmt.tprintf("%d C, %d F", int(math.round(g.sky.temp)), int(math.round(g.sky.temp * 1.8 + 32))) : p.known ? "No news" : "Type a town", PANEL.x + 8, PANEL.y + 60, CREAM)
+}
+
 Said :: struct {
 	g:    ^Game,
 	card: bool, // a card's name stands where the harvest would
+	weather: bool, // the mouse is on the weather's picture
 }
 
 shop_look :: proc(p: goom.Part, data: rawptr) {
 	said := (^Said)(data)
+	if p.kind == .Text {
+		box(p.r.x, p.r.y, p.r.width, p.r.height, said.g.looking == .Missing ? RED : INK)
+		box(p.r.x + 1, p.r.y + 1, p.r.width - 2, p.r.height - 2, WOOD_DARK)
+		goom.text_draw(p.box, p.text, CREAM, p.edit, WOOD)
+	}
 	if p.kind != .Button do return
 	if p.tag < len(Upgrade) {
-		draw_card(said.g, Upgrade(p.tag), p.r, p.hot)
+		if said.g.asking do draw_card(said.g, Upgrade(p.tag), p.r, p.hot, false)
+		else do draw_card(said.g, Upgrade(p.tag), p.r, p.hot)
 		said.card ||= p.hot
-	} else do draw_setting(&said.g.farm, Setting(p.tag - len(Upgrade)), p.r, p.hot)
+	} else {
+		s := Setting(p.tag - len(Upgrade))
+		draw_setting(&said.g.farm, s, p.r, p.hot || s == .Weather && said.g.asking)
+		said.weather ||= p.hot && s == .Weather
+	}
 }
 
-draw_card :: proc(g: ^Game, u: Upgrade, r: rl.Rectangle, over: bool) {
+draw_card :: proc(g: ^Game, u: Upgrade, r: rl.Rectangle, over: bool, says := true) {
 	f := &g.farm
 	cost, more := price(f, u)
 	can := more && f.coins >= cost
@@ -536,7 +659,7 @@ draw_card :: proc(g: ^Game, u: Upgrade, r: rl.Rectangle, over: bool) {
 		for k in 0 ..< 3 do box(r.x + 8 + f32(k), r.y + 33 + f32(k), 1, 2, GREEN)
 		for k in 0 ..< 5 do box(r.x + 11 + f32(k), r.y + 34 - f32(k), 1, 2, GREEN)
 	}
-	if over {
+	if over && says {
 		goom.txt(UPGRADES[u].name, PANEL.x + 8, PANEL.y + 49, GOLD)
 		goom.txt(u == .Farmer ? FARMER_SAYS[l] : UPGRADES[u].says, PANEL.x + 8, PANEL.y + 60, CREAM)
 	}
@@ -548,6 +671,7 @@ draw_setting :: proc(f: ^Farm, q: Setting, r: rl.Rectangle, over: bool) {
 	case .Size:  i = 6
 	case .Sound: i = f.quiet ? 8 : 7
 	case .Pin:   i = f.unpinned ? 10 : 9
+	case .Weather: i = 13
 	case .Off:   i = 11
 	}
 	pic(.Icons, i, r.x + 1, r.y + 3, over ? GOLD : CREAM)

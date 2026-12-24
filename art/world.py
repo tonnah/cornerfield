@@ -275,6 +275,28 @@ def sprinkler(f):
     rect(im, 5 - w, 3, w * 2 + 2, 2, 'o3'); rect(im, 5 - w, 3, w * 2 + 2, 1, 'o5'); put(im, 5 - w, 2, 'k8'); put(im, 6 + w, 2, 'k8'); rect(im, 5, 1, 2, 2, 'o4')
     return outline(im, 'o0')
 
+def snowed(sheet, w, ground=False):
+    """What snow leaves on a finished picture: on every edge that looks up, on the bright leaves, in patches on the ground."""
+    out = []
+    for fx in range(0, sheet.width, w):
+        f = sheet.crop((fx, 0, fx + w, sheet.height)); im = new(w, sheet.height)
+        for y in range(sheet.height):
+            for x in range(w):
+                p = at(f, x, y)
+                if p[3] < 255 or p not in NAME: continue
+                n = NAME[p]
+                bare = [at(f, x, y - k)[3] == 0 for k in (1, 2, 3)]
+                if ground and y >= LIP + 3: continue
+                if bare[0] or bare[1]: put(im, x, y, 'k9')
+                elif bare[2]: put(im, x, y, 'k8')
+                elif n in ('g4', 'g5'): put(im, x, y, 'k9')
+                elif n == 'g3' and (x * 7 + y * 3) % 5 < 3: put(im, x, y, 'k8')
+                elif ground and y > 88 and n[0] == 'g':
+                    v = math.sin(x * .13 + y * .31) + math.sin(x * .071 - y * .23 + 1) + math.sin(x * .9 + y * 1.7) * .35
+                    if v > -.75: put(im, x, y, 'k9' if v > -.1 else 'k8')
+        out.append(im)
+    return out
+
 def cloud():
     im = new(72, 28); 
     for x, y, r in ((14, 18, 9), (28, 13, 11), (44, 14, 11), (57, 19, 8), (36, 19, 10)): ball(im, x, y, r * 1.15, r * .8, 'k5 k6 k7 k8 k9', light=(-.35, -.9))
@@ -366,4 +388,5 @@ def icons():
     for r in ('xxxx.....\nx........\nx..xxxxxx\nx..x....x\n...x....x\n...x....x\n...x....x\n...xxxxxx', '...x.....\n..xx..x..\nxxxx.x.x.\nxxxx...x.\nxxxx.x.x.\n..xx..x..\n...x.....', '...x.....\n..xx.....\nxxxx.x.x.\nxxxx..x..\nxxxx.x.x.\n..xx.....\n...x.....',
               '..xxxx...\n...xx....\n...xx....\n..xxxx...\n.xxxxxx..\n...x.....\n...x.....\n...x.....', '..xxxx...\n..x..x...\n..x..x...\n..x..x...\n.xxxxxx..\n.........\n.........', '....x....\n.x..x..x.\nx...x...x\nx...x...x\nx.......x\n.x.....x.\n..xxxxx..'):
         im = new(16, 16); rows(im, 0, 0, r, K); out.append(im)
-    return out + [farmer_icon()]                                  # 12
+    im = new(16, 16); rows(im, 0, 0, '...x.....\n.x...x...\n...xx....\nx.xxxx.x.\n..xxxxx..\n.xxxxxxx.\nxxxxxxxxx\n.xxxxxxx.', K)     # weather
+    return out + [farmer_icon(), im]                              # 12, 13
