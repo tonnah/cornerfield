@@ -7,3 +7,4 @@ shots/
 made/
 .live/
 __pycache__/
+*.zip
