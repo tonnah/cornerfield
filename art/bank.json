@@ -1,0 +1,17 @@
+{
+ "size": [
+  48,
+  78
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/bank.png",
+ "layers": [
+  {
+   "name": "bank",
+   "strip": "parts/bank.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

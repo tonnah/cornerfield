@@ -1,0 +1,17 @@
+{
+ "size": [
+  48,
+  78
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/bakery.png",
+ "layers": [
+  {
+   "name": "bakery",
+   "strip": "parts/bakery.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

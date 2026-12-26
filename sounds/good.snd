@@ -1,0 +1,16 @@
+// Three plucked strings going up, by a window
+length 1.8
+loud -26
+room .4 wet .25 dark .5
+
+layer one
+  hit hard .25
+  string 392 ring .9~.08 bright .4 at .2
+layer two
+  hit hard .25
+  string 494 ring .9~.08 bright .4 at .2
+  at .14
+layer three
+  hit hard .25
+  string 587 ring 1.1~.08 bright .4 at .2
+  at .28

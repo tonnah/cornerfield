@@ -141,6 +141,19 @@ Farm :: struct {
 	quiet:     bool,
 	unpinned:  bool,
 	place:     Place, // whose weather it has
+	// the town (town.odin)
+	car:       bool,
+	firms:     [len(Firm)]Firm_State,
+	moral:     int, // -100..100
+	choice:    int, // the one waiting for an answer, counted from 1. Kept, so that closing the game is not a way out
+	stake:     f32, // what the businesses earned in a minute when it was asked
+	heard:     u32, // a bit for each choice there has been
+	ask_in:    f32, // seconds until the next
+	help:      f32, // and until a neighbour waters a bed
+	// the pasture (animals.odin)
+	herd:      [HERD]Beast_State,
+	pen:       [len(Pen_Up)]int,
+	raid_in:   f32, // seconds until somebody comes for them; 0: not known yet
 }
 
 Snd :: enum {
@@ -156,6 +169,14 @@ Snd :: enum {
 	Cluck,
 	Tick,
 	Thunder,
+	Car,
+	Ask,
+	Good,
+	Bad,
+	Moo,
+	Baa,
+	Bark,
+	Howl,
 }
 
 SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
@@ -178,6 +199,32 @@ Pic :: enum {
 	Can,
 	Icons,
 	Produce,
+	Car,
+	Town,
+	Bakery, // in the order of Firm
+	Cannery,
+	Garage,
+	Steelworks,
+	Bank,
+	Folk,
+	Pasture,
+	Shed,
+	Barn,
+	Fence,
+	Coop,
+	Kennel,
+	Goat,
+	Sheep,
+	Shorn,
+	Cow,
+	Fox,
+	Coyote,
+	Dog,
+	Goods, // in the order of Beast
+	Cards,
+	Snow_Pasture,
+	Snow_Fence,
+	Snow_Town,
 	Snow_Island, // laid over the picture of that name
 	Snow_Tree,
 	Snow_Mill,
@@ -199,11 +246,12 @@ Hold :: enum {
 	Plant,
 	Water,
 	Pick,
+	Collect, // in the pasture
 	Window, // the island itself is being moved
 }
 
 Flyer :: struct {
-	crop: int,
+	crop: int, // -1: a coin; from -2 down: what a Beast gives
 	from: rl.Vector2,
 	t:    f32, // 0..1; negative waits
 	pay:  int,
@@ -226,6 +274,26 @@ Hen :: struct {
 Game :: struct {
 	farm:    Farm,
 	input:   goom.Input,
+	at:      At,
+	trip:    f32, // seconds since the car set off; 0: it is parked
+	walk:    f32, // seconds since the step into the barn; 0: not in it
+	roam:    [HERD]Roam,
+	dog:     Dog,
+	raid:    Raid,
+	tufts:   [6]Tuft,
+	missing: int, // taken while nobody was in the pasture to see it
+	about:   f32, // seconds somebody still counts as being here
+	board:   Board, // what the panel shows, if it is open
+	visit:   Firm,
+	swap:    bool, // the good answer is on the right
+	told:    struct {
+		good, changed: bool,
+		coins:         int,
+		left:          f32, // seconds
+	},
+	needle:  f32, // the morality as shown
+	robbed:  [len(Firm)]f32, // seconds it still shows
+	trouble: f32, // seconds until the next
 	fx:      goom.Fx,
 	sounds:  goom.Sfx_Queue,
 	time:    f32,
@@ -295,6 +363,8 @@ farm_mend :: proc(f: ^Farm) {
 	f.scale = clamp(f.scale, 1, 4)
 	f.corner = clamp(f.corner, 0, 3)
 	f.place.n = clamp(f.place.n, 0, len(f.place.name))
+	town_mend(f)
+	herd_mend(f)
 }
 
 game_init :: proc(g: ^Game, f: Farm) {
@@ -304,7 +374,9 @@ game_init :: proc(g: ^Game, f: Farm) {
 	g.hen = {x = 70, to = 120, rest = 2}
 	g.hour, g.moon = 12, .5
 	g.air = air_for({})
+	g.needle = f32(f.moral)
 	for p, i in f.plots do g.damp[i] = p.wet
+	herd_place(g)
 }
 
 level :: proc(f: ^Farm, u: Upgrade) -> int {return f.up[int(u)]}
@@ -336,13 +408,17 @@ spot_free :: proc(f: ^Farm, i: int) -> bool {
 // Everything that happens by itself. Also run, a second at a time, for the time the game was shut.
 farm_step :: proc(f: ^Farm, h: ^Hand, dt: f32, raining := false) {
 	hand_step(f, h, dt)
+	town_step(f, dt)
+	herd_step(f, dt)
+	h.helped = help_step(f, dt) + 1
+	grows := GROWS[level(f, .Tilth)] * FARM_GROWS[standing(f)] * (1 + gives(f, .Grows))
 	f.spray -= dt
 	if f.spray <= 0 do f.spray += EVERY[level(f, .Pump)] + SPRAY_SECS
 	gets: [PLOTS]bool
 	if spraying(f) do for on, i in f.spots do if on do for p in spot_plots(i) do gets[p] = true
 	for &p, i in f.plots {
 		if !p.open do continue
-		if p.crop >= 0 && p.wet > 0 do p.grow = min(p.grow + dt * GROWS[level(f, .Tilth)] / CROPS[p.crop].secs, 1)
+		if p.crop >= 0 && p.wet > 0 do p.grow = min(p.grow + dt * grows / CROPS[p.crop].secs, 1)
 		p.wet = max(p.wet - dt / (DRY_SECS * KEEPS[level(f, .Mulch)]), 0)
 		if gets[i] do p.wet = min(p.wet + dt * SPRAY_WETS, 1)
 		if raining do p.wet = min(p.wet + dt * .3, 1)
@@ -384,6 +460,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	goom.fx_update(&g.fx, dt)
 	over := solid(g, in_.mouse)
 	g.near = over ? 8 : max(g.near - dt, 0)
+	g.about = over ? ABOUT_SECS : max(g.about - dt, 0)
 	g.shop = clamp(g.shop + (g.open ? dt : -dt) * 6, 0, 1)
 	g.clink = max(g.clink - dt * 5, 0)
 	g.shy = max(g.shy - dt * 3, 0)
@@ -391,7 +468,15 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	sprayed := spraying(f)
 	sky_step(g, dt)
 	farm_step(f, &g.hand, dt, raining(g) > .1)
-	if spraying(f) && !sprayed && g.near > 0 do say(g, .Spray, gain = .5)
+	trip_step(g, dt)
+	walk_step(g, dt)
+	roam_step(g, dt)
+	dog_step(g, dt)
+	raid_step(g, dt)
+	town_live(g, dt)
+	home := g.at == .Farm
+	if g.hand.helped > 0 && home do pour(g, g.hand.helped - 1, g.near > 0 ? .45 : 0)
+	if spraying(f) && !sprayed && g.near > 0 && home do say(g, .Spray, gain = .5)
 	farmer_show(g, dt)
 	g.mill += dt * (.12 + .12 * f32(level(f, .Pump))) * (spraying(f) ? 1.6 : 1) * g.air.blow
 
@@ -402,7 +487,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 		g.damp[i] = goom.approach(g.damp[i], f.plots[i].wet, 5, dt)
 		r := plot_rect(i)
 		r.y -= 8
-		if speed > 45 && speed < 2500 && f.plots[i].crop >= 0 && goom.point_in(in_.mouse, r) {
+		if home && speed > 45 && speed < 2500 && f.plots[i].crop >= 0 && goom.point_in(in_.mouse, r) {
 			if g.rustle[i] < .2 && f.plots[i].grow > .4 do say(g, .Rustle, .9 + rand.float32() * .3, .35)
 			g.rustle[i] = 1
 		}
@@ -423,12 +508,14 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	in_shop := g.open && goom.point_in(in_.mouse, PANEL)
 	if g.open {
 		u := goom.ui_act(&g.menu, in_, dt)
-		shop(&u, g)
+		telling := g.board == .Told // the click that decided is not the one that closes
+		panel(&u, g)
 		goom.ui_end(&u)
+		if telling && in_shop && in_.click do g.open = false
 	} else do g.menu, g.asking = {}, false
 	if in_.click && !in_shop do press(g, in_)
 	else if in_.down && g.hold != .None do carry_on(g, in_)
-	if in_.escape && !g.menu.busy || in_.right {
+	if (in_.escape && !g.menu.busy || in_.right) && !(g.open && g.board == .Choice) {
 		g.placing = false
 		g.open = false
 	}
@@ -443,6 +530,12 @@ solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
 	if p.x < 1 || p.x >= W - 1 || p.y < 0 || p.y >= H do return false
 	if p.y >= 80 do return true
 	if g.open && goom.point_in(p, PANEL) do return true
+	if g.at == .Town {
+		for k in Firm do if goom.point_in(p, firm_rect(k)) do return true
+		return false
+	}
+	if g.at == .Pasture do return goom.point_in(p, BARN) || p.y >= 72
+	if goom.point_in(p, SHED) do return true
 	if p.y >= 68 && p.x > 46 && p.x < 192 do return true
 	if in_oval(p, {31, 47}, 31, 31) do return true
 	return level(&g.farm, .Pump) > 0 && p.x > 195 && p.x < 224 && p.y > 28
@@ -459,6 +552,16 @@ town_id :: proc() -> u32 {
 	id := u32(2166136261)
 	for c in transmute([]u8)string("Town") do id = (id ~ u32(c)) * 16777619
 	return id
+}
+
+// Whatever the panel shows now.
+panel :: proc(u: ^goom.Ui, g: ^Game) {
+	switch g.board {
+	case .Stall:  shop(u, g)
+	case .Firm:   firm_panel(u, g)
+	case .Choice: choice_panel(u, g)
+	case .Told:
+	}
 }
 
 // What is in the stall: run by the rules, and by the drawing (view.odin), which shows a card or a setting by its tag.
@@ -500,6 +603,16 @@ shop :: proc(u: ^goom.Ui, g: ^Game) {
 press :: proc(g: ^Game, in_: goom.Input) {
 	f := &g.farm
 	m := in_.mouse
+	if on_the_way(g) do return
+	#partial switch g.at {
+	case .Town:
+		town_press(g, m)
+		return
+	case .Pasture:
+		if g.open && g.board != .Choice do g.open = false
+		pasture_press(g, in_)
+		return
+	}
 	if g.placing {
 		for i in 0 ..< SPOTS do if spot_free(f, i) && goom.point_in(m, spot_rect(i)) {
 			cost, _ := price(f, .Sprinkler)
@@ -516,8 +629,25 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		g.placing = false
 		return
 	}
+	if goom.point_in(m, car_rect(.Farm)) {
+		if f.car {
+			drive(g)
+			return
+		}
+		if !pay(g, CAR_COST) do return
+		f.car = true
+		say(g, .Buy)
+		goom.burst(&g.fx, CAR_FARM + {CAR_W / 2, CAR_H / 2}, 18, 70, LEAFY, {14, 7})
+		return
+	}
+	if goom.point_in(m, SHED) {
+		through(g)
+		return
+	}
 	if goom.point_in(m, STALL) {
-		g.open = !g.open
+		if g.open && g.board == .Choice do return
+		if g.open do g.open = false
+		else do show_board(g, .Stall)
 		say(g, .Tick, g.open ? 1 : .85)
 		return
 	}
@@ -568,6 +698,10 @@ press :: proc(g: ^Game, in_: goom.Input) {
 
 // What the hand began on one bed it goes on doing on the next ones, for as long as the button is down.
 carry_on :: proc(g: ^Game, in_: goom.Input) {
+	if g.at == .Pasture {
+		pasture_carry(g, in_)
+		return
+	}
 	f := &g.farm
 	for &p, i in f.plots {
 		if !p.open || !goom.point_in(in_.mouse, plot_rect(i)) do continue
@@ -610,17 +744,22 @@ soak :: proc(f: ^Farm, i: int) {
 
 water :: proc(g: ^Game, i: int) {
 	soak(&g.farm, i)
+	pour(g, i, 1)
+}
+
+// The can over a bed, as loud as `gain`.
+pour :: proc(g: ^Game, i: int, gain: f32) {
 	slot := 0
 	for p, k in g.pours do if p.t < g.pours[slot].t do slot = k
 	g.pours[slot] = {plot_middle(i), 1}
-	say(g, .Water, .95 + rand.float32() * .1)
+	if gain > 0 do say(g, .Water, .95 + rand.float32() * .1, gain)
 }
 
 // Takes what is ripe off a bed and sells it. Whoever picks for a wage keeps one coin in `cut`.
 gather :: proc(f: ^Farm, i: int, cut := 0) -> (n, pay, kept: int) {
 	p := &f.plots[i]
 	n = rand.float32() < TWICE[level(f, .Compost)] ? 2 : 1
-	pay = CROPS[p.crop].sells * n
+	pay = sells(f, p.crop) * n
 	if cut > 0 do kept = pay / cut
 	pay -= kept
 	f.coins += pay

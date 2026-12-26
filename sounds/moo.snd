@@ -1,0 +1,10 @@
+// A cow with nothing much to say
+length 1.4
+loud -26
+room .4 wet .15 dark .6
+
+layer moo
+  voice 118>138@.3>104 rough .25 breath .15 growl .1
+  mouth u>o>u size 1.5
+  env 0>1@.2>.8@.7>0
+  for 1.1

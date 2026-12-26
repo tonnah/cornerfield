@@ -1,0 +1,17 @@
+{
+ "size": [
+  48,
+  78
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/garage.png",
+ "layers": [
+  {
+   "name": "garage",
+   "strip": "parts/garage.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

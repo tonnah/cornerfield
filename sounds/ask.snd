@@ -1,0 +1,13 @@
+// A shop bell on a spring: somebody has come in
+length 1.2
+loud -27
+room .25 wet .18 dark .5
+
+layer bell
+  hit hard .5
+  string 1047 ring .7 bright .4 stiff .5
+  times 2 every .16 softer .7
+layer under
+  hit hard .3
+  string 784 ring .8 bright .3 stiff .4
+  gain .5

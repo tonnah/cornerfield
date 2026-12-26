@@ -1,0 +1,17 @@
+{
+ "size": [
+  64,
+  66
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/barn.png",
+ "layers": [
+  {
+   "name": "barn",
+   "strip": "parts/barn.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

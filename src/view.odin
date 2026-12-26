@@ -136,10 +136,41 @@ draw :: proc(g: ^Game, _: ^Art) {
 	sun := light(g)
 	dark := dark_now(g)
 	m := g.input.mouse
-	free := !g.open && !g.placing // the farm answers the mouse
+	free := (!g.open || g.board == .Choice) && !g.placing && !on_the_way(g) // the farm answers the mouse
 
 	draw_sky(g, sun, dark)
+	goom.pose_begin({}, {0, sunk(g) * (H + 10)}, {1, 1}, 0) // one place goes down, the other comes up
+	switch g.at {
+	case .Farm:    draw_farm(g, sun, dark)
+	case .Town:    draw_town(g, sun, dark)
+	case .Pasture: draw_pasture(g, sun, dark)
+	}
+	draw_face(g)
+	goom.pose_end()
+
+	draw_rain(g, sun)
+	draw_water(g)
+	for y in g.flyers do if y.pay > 0 && y.t > 0 {
+		u := y.t * y.t * (3 - 2 * y.t)
+		to := rl.Vector2{SIGN.x + 12, SIGN.y + 8}
+		p := y.from + (to - y.from) * u - {0, math.sin(u * math.PI) * 34}
+		if y.crop < -1 do pic(.Goods, -2 - y.crop, p.x - 6, p.y - 6)
+		else if y.crop < 0 do coin(p.x - 2, p.y - 2)
+		else do pic(.Produce, y.crop, p.x - 7, p.y - 7)
+	}
+	draw_fx(g)
+	if free && g.at == .Farm do draw_hover(g)
+	if free && g.at == .Pasture do draw_pasture_hover(g)
+	if g.shop > 0 do draw_shop(g)
+	if g.placing do pic(.Sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
+}
+
+draw_farm :: proc(g: ^Game, sun: rl.Color, dark: f32) {
+	f := &g.farm
+	t := g.time
+	m := g.input.mouse
 	white := rl.Fade(sun, g.air.lies)
+	draw_shed(g, sun, white)
 	pic(.Island, int(t * 6) % 8, 0, 0, sun)
 	pic(.Snow_Island, int(t * 6) % 8, 0, 0, white)
 	if level(f, .Pump) > 0 {
@@ -170,7 +201,7 @@ draw :: proc(g: ^Game, _: ^Art) {
 	goom.pic_play(Pic.Hen, h.p, {math.round(h.x) - 8, math.round(HEN_Y - 15 - up)}, sun, h.left)
 
 	// the stall
-	lit := goom.point_in(m, STALL) && !g.placing || g.open
+	lit := goom.point_in(m, STALL) && !g.placing || g.open && g.board == .Stall
 	pic(.Stall, 0, 188, 96 - (lit ? 1 : 0), lit ? rl.WHITE : sun)
 	pic(.Snow_Stall, 0, 188, 96 - (lit ? 1 : 0), white)
 	if dark > .3 {
@@ -179,25 +210,13 @@ draw :: proc(g: ^Game, _: ^Art) {
 		box(213, 112, 1, 2, WHITE)
 	}
 	goom.place("stall", STALL)
-	if can_afford_more(f) && !g.open { // something at the market can be had
+	if can_afford_more(f) && !(g.open && g.board == .Stall) { // something at the market can be had
 		b := math.abs(math.sin(t * 2.4)) * 3
 		coin(211, 90 - b)
 	}
 
 	draw_life(g, sun, dark)
-	draw_face(g)
-	draw_rain(g, sun)
-	draw_water(g)
-	for y in g.flyers do if y.pay > 0 && y.t > 0 {
-		u := y.t * y.t * (3 - 2 * y.t)
-		to := rl.Vector2{SIGN.x + 12, SIGN.y + 8}
-		p := y.from + (to - y.from) * u - {0, math.sin(u * math.PI) * 34}
-		pic(.Produce, y.crop, p.x - 7, p.y - 7)
-	}
-	draw_fx(g)
-	if free do draw_hover(g)
-	if g.shop > 0 do draw_shop(g)
-	if g.placing do pic(.Sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
+	draw_car(g, sun, dark)
 }
 
 can_afford_more :: proc(f: ^Farm) -> bool {
@@ -370,6 +389,14 @@ draw_face :: proc(g: ^Game) {
 	s := money(max(f.coins - g.due, 0))
 	goom.txt(s, x + 14, y + 5, INK)
 	goom.txt(s, x + 14, y + 4, g.shy > 0 ? RED : CREAM)
+	if g.at == .Town {
+		draw_ledger(g)
+		return
+	}
+	if g.at == .Pasture {
+		draw_pasture_rail(g)
+		return
+	}
 
 	box(60, 152, 173, 3, INK) // a rail
 	box(60, 152, 173, 1, WOOD_LIGHT)
@@ -522,7 +549,7 @@ draw_hover :: proc(g: ^Game) {
 	for c, i in CROPS do if f.seeds[i] && goom.point_in(m, pouch_rect(i)) {
 		// what it is, what it costs, what it brings
 		r := pouch_rect(i)
-		w := goom.txt_w(c.name) + digits_w(money(c.seed)) + digits_w(money(c.sells)) + 38
+		w := goom.txt_w(c.name) + digits_w(money(c.seed)) + digits_w(money(sells(f, i))) + 38
 		x := math.floor(clamp(r.x + 10 - w / 2, 2, W - w - 2))
 		board(x, 132, w, 16)
 		goom.txt(c.name, x + 7, 136, CREAM)
@@ -531,7 +558,7 @@ draw_hover :: proc(g: ^Game) {
 		digits(money(c.seed), n + 7, 138, CREAM)
 		n += 9 + digits_w(money(c.seed))
 		for k in 0 ..< 3 do box(n + f32(k), 138 + f32(k), 1, 5 - f32(k) * 2, GREEN)
-		digits(money(c.sells), n + 6, 138, GREEN)
+		digits(money(sells(f, i)), n + 6, 138, GREEN)
 		return
 	}
 	if level(f, .Farmer) > 0 && goom.point_in(m, farmer_rect(&g.hand)) && !wants_hand(f, m) { // a rest, or back to work
@@ -583,6 +610,18 @@ draw_shop :: proc(g: ^Game) {
 	goom.pose_begin({PANEL.x + PANEL.width / 2, PANEL.y + PANEL.height}, {}, {1, max(s, .02)}, 0)
 	defer goom.pose_end()
 	board(PANEL.x, PANEL.y, PANEL.width, PANEL.height)
+	switch g.board {
+	case .Stall:
+	case .Firm:
+		draw_firm(g)
+		return
+	case .Choice:
+		draw_choice(g)
+		return
+	case .Told:
+		draw_told(g)
+		return
+	}
 	said := Said{g = g}
 	u := goom.ui_draw(&g.menu, shop_look, &said)
 	shop(&u, g)

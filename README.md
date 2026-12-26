@@ -10,7 +10,7 @@ To look at it without a window, and without touching the save, from this folder:
 
     python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
     python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm
     python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
@@ -30,17 +30,43 @@ To look at it without a window, and without touching the save, from this folder:
 - [Weather data by Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key). It is sent the town's name once, then its
   position to a tenth of a degree. Nothing is asked for before a town was typed.
 
+### The town
+
+- The wreck by the pond can be bought and mended. Clicking the car drives to town, and back.
+- Five businesses: bakery, cannery, garage, steelworks, bank. Each earns into its own till until that is full; clicking the building empties it.
+  Tills fill while the game is shut too. Each has three upgrades of its own: earning more, a till that fills for longer, and one that only it has.
+- Every 7 to 11 minutes somebody wants something decided. The good answer costs money, the bad one pays; which is which is for the player to see.
+  It waits for as long as it takes, also over closing the game, and the farm goes on meanwhile. Amounts follow what the businesses earn.
+- Morality goes from -100 to 100, with a change at 20, 50 and 80 either way (`STANDINGS` in `src/town.odin`). Good: harvests sell for more, tills hold more,
+  neighbours water, crops grow faster, but businesses earn less. Bad: businesses earn more and all in town gets cheaper, but harvests sell for less,
+  and there are break-ins and strikes (only while the game is on). The scale in town says what each mark brings.
+
+### The pasture
+
+- The barn over the hedge leads to the pasture, and from there back. The rail below sells hens, goats, sheep and cows, each one more of a kind dearer than the last,
+  and clover (they give more often), a fence (longer between raids) and a dog (chases what gets in).
+- Each animal makes something over time, up to three; clicking it, or dragging over several, sells that like a harvest, so morality counts here too.
+  This goes on while the game is shut.
+- Every 5 to 9 minutes, longer with a better fence and sooner at night, a fox comes for the hens or a coyote for the goats and sheep. Cows are too big for them.
+  It prowls outside the fence for 9 seconds, with a mark over the barn on the farm, then comes in: a fox takes up to three, a coyote two.
+  One click drives off a fox, three a coyote, and what it was dragging gets away. The dog does the same by itself, if it is quick enough.
+  Nobody comes while the game is shut, or once the mouse has been away from the farm for 3 minutes.
+
 ## Where things are
 
 | | |
 |---|---|
 | `src/game.odin` | the rules, no raylib calls. Everything to balance is at the top. `PICS` and `SOUNDS` are the files; `shop` is what is in the stall, for clicking and drawing both |
 | `src/farmer.odin` | the farmer: chores, wages, numbers |
+| `src/town.odin` | the car, businesses, choices, morality; everything to balance is at the top |
+| `src/town_view.odin` | drawing those |
+| `src/animals.odin` | the pasture: animals, raids, dog; everything to balance is at the top |
+| `src/animals_view.odin` | drawing that |
 | `src/weather.odin` | the hours of sun and moon, what the weather does, reading Open-Meteo's answers |
 | `src/net.odin` | asking for them, in the background (Windows' own WinHTTP) |
 | `src/view.odin` | drawing |
 | `src/main.odin` | the `App`: window, saving (`cornerfield.sav`, text next to the exe), the moments to look at |
-| `art/*.py` | the pictures: `crops.py`, `world.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
+| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
 | `art/sheet.py` | captures side by side on a made-up wallpaper |
 | `sounds/*.snd` | recipes, see goomengine's `SOUNDS.md` |
 

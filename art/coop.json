@@ -1,0 +1,17 @@
+{
+ "size": [
+  34,
+  34
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/coop.png",
+ "layers": [
+  {
+   "name": "coop",
+   "strip": "parts/coop.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

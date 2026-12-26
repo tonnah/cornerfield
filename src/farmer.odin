@@ -36,6 +36,7 @@ Hand :: struct {
 	n:      int,
 	pay:    int, // what the farm got
 	cut:    int, // what the farmer kept
+	helped: int, // the bed a neighbour watered, counted from 1
 }
 
 hand_new :: proc() -> Hand {return {at = FARMER_HOME}}
@@ -143,6 +144,7 @@ farmer_show :: proc(g: ^Game, dt: f32) {
 	f, h := &g.farm, &g.hand
 	g.wage = max(g.wage - dt * 1.1, 0)
 	if level(f, .Farmer) == 0 do return
+	if g.at != .Farm do return // nobody sees it
 	near := g.near > 0
 	at := plot_middle(h.bed)
 	switch h.did {

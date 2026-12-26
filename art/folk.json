@@ -1,0 +1,17 @@
+{
+ "size": [
+  10,
+  16
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/folk.png",
+ "layers": [
+  {
+   "name": "folk",
+   "strip": "parts/folk.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

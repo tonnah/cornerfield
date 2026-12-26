@@ -1,0 +1,22 @@
+// An old pickup that coughs once and then goes, off down a dirt road
+length 2.3
+loud -28
+room .2 wet .12 dark .6
+
+layer start
+  stick 24>38 rough .5 hard .4
+  body iron size .6 ring .1
+  low 900
+  for .35
+layer engine
+  stick 38>62@.4>54@.8>48 rough .35 hard .3
+  body iron size .9~.05 ring .08
+  low 520
+  env 0>.9@.12>1@.4>.5@.75>0
+  at .25
+layer stones
+  grains 90 size 5 hard .4
+  band 1800~400 q .9
+  env 0>.6@.3>.4@.6>0
+  at .4
+  gain .3

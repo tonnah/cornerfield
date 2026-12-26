@@ -13,5 +13,5 @@ Filled in by Claude from "a tiny farming simulator in the corner of the desktop,
 | **How things arrive, and how they die** | A small squash out of the earth; picked things fly to the sign |
 | **What the sounds are made of** | Earth, leaves, wood, water, small coins. Quiet, and silent by itself once the mouse has been away |
 | **The music**, and who plays it | None |
-| **Never**: one thing this game does not do | Punish being away: nothing wilts, nothing nags |
+| **Never**: one thing this game does not do | Punish being away: nothing wilts, nothing nags. Break-ins, strikes, foxes and coyotes only happen while somebody is there. The one thing that waits for an answer is a choice (the user's wish) |
 | **Looks taken from the engine's shelf** | None |

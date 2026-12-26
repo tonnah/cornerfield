@@ -1,0 +1,17 @@
+{
+ "size": [
+  48,
+  78
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/cannery.png",
+ "layers": [
+  {
+   "name": "cannery",
+   "strip": "parts/cannery.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

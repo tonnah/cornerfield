@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  26
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/snow_fence.png",
+ "layers": [
+  {
+   "name": "snow_fence",
+   "strip": "parts/snow_fence.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

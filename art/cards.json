@@ -1,0 +1,17 @@
+{
+ "size": [
+  20,
+  16
+ ],
+ "fps": 10,
+ "frames": 7,
+ "out": "../assets/cards.png",
+ "layers": [
+  {
+   "name": "cards",
+   "strip": "parts/cards.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

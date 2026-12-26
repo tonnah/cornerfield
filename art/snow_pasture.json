@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/snow_pasture.png",
+ "layers": [
+  {
+   "name": "snow_pasture",
+   "strip": "parts/snow_pasture.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

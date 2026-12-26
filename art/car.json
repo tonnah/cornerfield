@@ -1,0 +1,17 @@
+{
+ "size": [
+  38,
+  22
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/car.png",
+ "layers": [
+  {
+   "name": "car",
+   "strip": "parts/car.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

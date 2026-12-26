@@ -1,0 +1,17 @@
+{
+ "size": [
+  48,
+  78
+ ],
+ "fps": 10,
+ "frames": 8,
+ "out": "../assets/steelworks.png",
+ "layers": [
+  {
+   "name": "steelworks",
+   "strip": "parts/steelworks.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

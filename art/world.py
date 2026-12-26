@@ -84,26 +84,26 @@ def hedge():
 
 def pond():
     base = new(W, H)
-    ball(base, 30, 126, 23, 13, 'g1')
+    ball(base, 30, 121, 23, 9, 'g1')
     rnd = random.Random(5)
     for k in range(26):                     # a ring of stones
         a = k / 26 * math.tau
-        x, y = 30 + math.cos(a) * 22, 126 + math.sin(a) * 11.5
+        x, y = 30 + math.cos(a) * 22, 121 + math.sin(a) * 7.5
         r = rnd.uniform(1.8, 3)
         ball(base, x, y, r, r * .75, 'k4 k5 k6 k7' if rnd.random() < .75 else 'g1 g2 g3 g4')
     frames = []
     for f in range(8):
         im = new(W, H)
-        for y in range(114, 139):
+        for y in range(112, 130):
             for x in range(8, 53):
-                d = math.hypot((x - 30) / 20.5, (y - 126) / 10)
+                d = math.hypot((x - 30) / 20.5, (y - 121) / 6.4)
                 if d > 1: continue
-                c = 'b1' if y < 119 + math.sin(x * .3) else 'b2' if d > .8 or y < 124 else 'b3'
+                c = 'b1' if y < 117 + math.sin(x * .3) else 'b2' if d > .8 or y < 120 else 'b3'
                 w = math.sin(x * .33 + y * 1.1 + math.sin(y * .7 + f / 8 * math.tau) * 1.6)
-                if w > .93: c = 'b4' if y > 121 else 'b2'
-                if w > .985 and y > 121: c = 'b5'
+                if w > .93: c = 'b4' if y > 118 else 'b2'
+                if w > .985 and y > 118: c = 'b5'
                 put(im, x, y, c)
-        for x, y, r, fl in ((20, 130, 4, 1), (38, 122, 3.4, 0), (28, 133, 2.8, 0)):
+        for x, y, r, fl in ((20, 123, 4, 1), (39, 119, 3.2, 0)):
             bob = round(math.sin(f / 8 * math.tau + x) * .55)
             ball(im, x, y + bob + 1, r, r * .5, 'b1'); ball(im, x, y + bob, r, r * .5, 'g2 g3 g4')
             put(im, x + 1, y + bob, 'b2'); put(im, x + 2, y + bob, 'b2')
@@ -111,7 +111,7 @@ def pond():
         frames.append(im)
     reeds = new(W, H)
     for x, h, l in ((9, 17, -1), (12, 22, 0), (15, 15, 1), (47, 14, 0), (50, 19, 1), (52, 12, 2)):
-        y = 124 if x < 30 else 133
+        y = 121 if x < 30 else 126
         line(reeds, x, y, x + l, y - h, 'g2'); line(reeds, x + 1, y, x + 1 + l * 2, y - h * .7, 'g3')
         if h > 14: rect(reeds, x + l - (l > 0), y - h - 1, 2, 5, 'w1'); rect(reeds, x + l - (l > 0), y - h - 1, 1, 4, 'w2')
     outline(reeds, 'g0', below=False)

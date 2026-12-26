@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  26
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/fence.png",
+ "layers": [
+  {
+   "name": "fence",
+   "strip": "parts/fence.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

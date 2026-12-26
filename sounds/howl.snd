@@ -1,0 +1,10 @@
+// Something outside the fence; the fox is the same one, higher
+length 2
+loud -25
+room .8 wet .35 dark .6
+
+layer howl
+  voice 260>470@.3>440@.7>330 rough .15 breath .25
+  mouth u>o>u size .9
+  env 0>1@.25>.8@.7>0
+  for 1.6

@@ -1,0 +1,17 @@
+{
+ "size": [
+  22,
+  20
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/kennel.png",
+ "layers": [
+  {
+   "name": "kennel",
+   "strip": "parts/kennel.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

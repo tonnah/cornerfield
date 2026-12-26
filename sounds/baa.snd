@@ -1,0 +1,10 @@
+// A sheep; the goat is the same one, higher
+length .9
+loud -26
+room .3 wet .12 dark .5
+
+layer baa
+  voice 290>310@.3>265 rough .4 breath .2 growl .4
+  mouth e>a>e size .75
+  env 0>1@.12>.8@.6>0
+  for .65

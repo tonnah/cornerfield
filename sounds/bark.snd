@@ -1,0 +1,11 @@
+// A sheepdog, twice
+length .6
+loud -24
+room .3 wet .12 dark .5
+
+layer bark
+  voice 300>420@.2>220 rough .6 breath .3 growl .4
+  mouth o>a size .7
+  env 0>1@.08>0
+  for .12
+  times 2 every .22

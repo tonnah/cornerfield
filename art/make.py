@@ -3,7 +3,7 @@
 The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
 import json, os, subprocess, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-import crops, world
+import animals, crops, town, world
 from kit import strip
 TESSERA = '../../tessera/target/release/tessera.exe'
 os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
@@ -54,6 +54,32 @@ frames('farmer', world.farmer(), [{'name': n, 'from': a, 'to': b} for n, a, b in
 frames('butterfly', [world.butterfly(f) for f in range(3)], [{'name': 'fly', 'from': 0, 'to': 2, 'mode': 'PingPong'}], fps=14)
 frames('can', [world.can()])
 frames('icons', world.icons())
+
+# the town
+frames('town', [town.street()])
+frames('snow_town', world.snowed(town.street(), 240, True))
+for f in (town.bakery, town.cannery, town.garage, town.steelworks, town.bank): frames(f.__name__, town.frames_of(f))
+frames('car', [town.car(look, turn) for look in range(4) for turn in (0, 1)])
+frames('folk', town.folk())
+
+# the pasture
+FOUR = [{'name': 'idle', 'from': 0, 'to': 1}, {'name': 'walk', 'from': 2, 'to': 5}, {'name': 'eat', 'from': 6, 'to': 7}]
+frames('pasture', [animals.ground()])
+frames('snow_pasture', world.snowed(animals.ground(), 240, True))
+for n, w, h in (('shed', 46, 46), ('barn', 64, 66)):       # over the hedge, and there
+    frames(n, [animals.barn(w, h)] + world.snowed(animals.barn(w, h), w))
+frames('fence', [animals.fence(l) for l in range(4)])
+frames('snow_fence', [world.snowed(animals.fence(l), 240)[0] for l in range(4)])
+frames('coop', [animals.coop()] + world.snowed(animals.coop(), 34))
+frames('kennel', [animals.kennel()] + world.snowed(animals.kennel(), 22))
+frames('goat', animals.set_of(animals.goat), FOUR, fps=5)
+frames('sheep', animals.sheep(1), FOUR, fps=5)
+frames('shorn', animals.sheep(0), FOUR, fps=5)
+frames('cow', animals.set_of(animals.cow), FOUR, fps=4)
+for f in (animals.fox, animals.coyote): frames(f.__name__, f(), [{'name': 'walk', 'from': 0, 'to': 3}, {'name': 'run', 'from': 4, 'to': 5}, {'name': 'low', 'from': 6, 'to': 6}], fps=9)
+frames('dog', animals.dog(), [{'name': 'idle', 'from': 0, 'to': 1}, {'name': 'run', 'from': 2, 'to': 5}, {'name': 'bark', 'from': 6, 'to': 7}], fps=7)
+frames('goods', animals.goods())
+frames('cards', animals.cards())
 
 # snow, over pictures that are finished by now
 from PIL import Image
