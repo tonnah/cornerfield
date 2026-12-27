@@ -224,21 +224,41 @@ test_saves_with_and_without_space :: proc(t: ^testing.T) {
 
 // Somebody who looks in every few seconds, builds in a fixed order and buys what is cheapest.
 @(test)
-test_space_pace :: proc(t: ^testing.T) {
-	s: Space
-	space_begin(&s)
+test_space_pace :: proc(t: ^testing.T) {space_pace(t, false)}
+@(test)
+test_space_and_city_pace :: proc(t: ^testing.T) {space_pace(t, true)}
+
+@(private = "file")
+space_pace :: proc(t: ^testing.T, city: bool) {
+	g := new(Game)
+	defer free(g)
+	game_init(g, farm_new())
+	s := &g.farm.space
+	c := &s.city
+	made := 0
+	space_begin(s)
 	LOOKS :: 6
 	ORDER := [?]Building{.Mine, .Mister, .Bubble, .Lamp, .Mine, .Hive, .Mister, .Home, .Lamp, .Bubble, .Home, .Mister, .Hive, .Home, .Beacon, .Home, .Lamp, .Home, .Beacon, .Home}
 	built, all, last := 0, 0, 0
 	for sec in 0 ..< 40 * 3600 {
-		space_step(&s, 1)
+		space_step(s, 1)
 		if sec % LOOKS != 0 do continue
-		r := reaches(&s)
+		if c.lift {
+			had := s.crubels
+			for k in Spot do if c.owned[int(k)] do city_collect(g, k)
+			desk_work(g)
+			if c.owned[int(Spot.Docks)] do for i in 0 ..< ships(c) do if c.ships[i].to == 0 && s.crubels > TRIPS[1].cost * 2 {
+				c.ships[i] = {to = 2, left = TRIPS[1].mins * 60}
+				s.crubels -= TRIPS[1].cost
+			}
+			made += s.crubels - had
+		}
+		r := reaches(s)
 		best := 0
 		for c, i in SPACE_CROPS do if s.seeds[i] && s.crubels >= c.seed * 4 do best = i
 		watered := false
 		for &q, i in s.tiles do if q.open {
-			if tile_ripe(q) do space_gather(&s, i)
+			if tile_ripe(q) do space_gather(s, i)
 			if q.what > 0 {
 				s.crubels += int(q.till)
 				q.till -= f32(int(q.till))
@@ -248,22 +268,41 @@ test_space_pace :: proc(t: ^testing.T) {
 			}
 			if q.crop > 0 && q.wet <= 0 && !watered {
 				watered = true
-				space_soak(&s, i)
+				space_soak(s, i)
 			}
 		}
 		cheap, what := max(int), -1
 		for c, i in SPACE_CROPS do if !s.seeds[i] && c.open < cheap do cheap, what = c.open, i
-		for u in World_Up do if cost, more := world_price(&s, u); more && cost < cheap do cheap, what = cost, 10 + int(u)
-		if built < len(ORDER) do if cost, _ := building_price(&s, ORDER[built]); cost < cheap do cheap, what = cost, 20
+		for u in World_Up do if cost, more := world_price(s, u); more && cost < cheap do cheap, what = cost, 10 + int(u)
+		if built < len(ORDER) do if cost, _ := building_price(s, ORDER[built]); cost < cheap do cheap, what = cost, 20
 		land := -1
-		for i in 0 ..< TILES do if land < 0 && frontier(&s, i) do land = i
-		if land >= 0 && claim_price(&s) < cheap do cheap, what = claim_price(&s), 30
+		for i in 0 ..< TILES do if land < 0 && frontier(s, i) do land = i
+		if land >= 0 && claim_price(s) < cheap do cheap, what = claim_price(s), 30
+		if city && !c.lift && LIFT_COST < cheap do cheap, what = LIFT_COST, 40
+		if c.lift do for k in Spot {
+			if !c.owned[int(k)] {
+				if SPOTS_IN_CITY[k].cost < cheap do cheap, what = SPOTS_IN_CITY[k].cost, 50 + int(k)
+			} else if cost, more := spot_up_price(c, k); more && cost < cheap do cheap, what = cost, 60 + int(k)
+		}
+		if c.owned[int(Spot.Hotel)] do for q, i in c.rooms do if !q.open {
+			if ROOM_PRICES[i] < cheap do cheap, what = ROOM_PRICES[i], 70 + i
+			break
+		}
 		if what < 0 {
 			all = sec
 			break
 		}
 		if s.crubels < cheap do continue
 		switch {
+		case what >= 70: c.rooms[what - 70].open = true
+		case what >= 60: c.up[what - 60] += 1
+		case what >= 50:
+			c.owned[what - 50] = true
+			if what == 50 do c.rooms[0].open, c.rooms[1].open = true, true
+			log.infof("%v after %d min", Spot(what - 50), sec / 60)
+		case what == 40:
+			c.lift = true
+			log.infof("lift after %d min", sec / 60)
 		case what == 30: s.tiles[land].open = true
 		case what == 20:
 			k := ORDER[built]
@@ -275,7 +314,7 @@ test_space_pace :: proc(t: ^testing.T) {
 			built += 1
 		case what >= 10:
 			s.world[what - 10] += 1
-			if world_done(&s) % 4 == 0 do log.infof("world %d/16 after %d min", world_done(&s), sec / 60)
+			if world_done(s) % 4 == 0 do log.infof("world %d/16 after %d min", world_done(s), sec / 60)
 		case:
 			s.seeds[what] = true
 			log.infof("%s after %d min", SPACE_CROPS[what].name, sec / 60)
@@ -283,7 +322,8 @@ test_space_pace :: proc(t: ^testing.T) {
 		}
 		s.crubels -= cheap
 	}
-	night := s
+	log.infof("with the city: %v; it made %d", city, made)
+	night := s^
 	for i in 0 ..< AWAY_MOST do space_step(&night, 1, i < DRONE_SHIFT)
 	waits := 0
 	for q in night.tiles do waits += int(q.till)

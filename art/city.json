@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/city.png",
+ "layers": [
+  {
+   "name": "city",
+   "strip": "parts/city.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

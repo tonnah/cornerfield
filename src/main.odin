@@ -81,7 +81,7 @@ frame :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 // Each frame between the rules and drawing: the window, the save and how loud it is.
 before :: proc(g: ^Game, a: ^Art) {
 	goom.sfx_volume(g.farm.quiet ? 0 : LOUD)
-	goom.bed_volume(!g.farm.quiet && g.near > 0 && g.at != .Space ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
+	goom.bed_volume(!g.farm.quiet && g.near > 0 && !in_space(g) ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
 	if g.quit do goom.quit()
 	if goom.quiet() do return
 
@@ -213,6 +213,16 @@ STAGES := []goom.Stage(Game) {
 	{"space.build", "the rail turned over, a lamp in hand", proc(g: ^Game) {spaced(g); g.sp.page, g.sp.plan = 1, int(Building.Lamp) + 1}},
 	{"space.world", "the engine's panel open", proc(g: ^Game) {spaced(g); show_board(g, .World); g.shop = 1}},
 	{"space.all", "a world brought to life", space_all},
+	{"lift", "coins for the lift, on the planet", proc(g: ^Game) {spaced(g); g.farm.space.crubels = 30000}},
+	{"city.new", "nothing bought there yet", proc(g: ^Game) {spaced(g); g.farm.space.city.lift, g.farm.space.crubels, g.at = true, 90000, .City}},
+	{"city", "three buildings at work", citied},
+	{"city.all", "all of it, and most of the finds", city_all},
+	{"hotel", "its panel open", proc(g: ^Game) {citied(g); at_spot(g, .Hotel)}},
+	{"diner", "", proc(g: ^Game) {citied(g); at_spot(g, .Diner)}},
+	{"docks", "", proc(g: ^Game) {city_all(g); at_spot(g, .Docks)}},
+	{"museum", "", proc(g: ^Game) {city_all(g); at_spot(g, .Museum)}},
+	{"bazaar", "", proc(g: ^Game) {city_all(g); at_spot(g, .Bazaar)}},
+	{"bazaar.buy", "not bought yet", proc(g: ^Game) {citied(g); at_spot(g, .Bazaar)}},
 	{"star", "one has just come down", proc(g: ^Game) {spaced(g); star_fall(g)}},
 	{"farmer.hire", "the stall open, and coins for the first one", proc(g: ^Game) {grown(g); g.open, g.shop = true, 1}},
 }
@@ -240,6 +250,44 @@ spaced :: proc(g: ^Game) {
 	s.picked = {90, 61, 40, 22, 5, 0, 0}
 	for l, i in s.world do g.sp.world[i] = f32(l)
 }
+at_spot :: proc(g: ^Game, k: Spot) {
+	g.spot = k
+	show_board(g, .City)
+	g.shop = 1
+}
+citied :: proc(g: ^Game) {
+	spaced(g)
+	s := &g.farm.space
+	c := &s.city
+	g.at, s.crubels, g.ct = .City, 64000, {}
+	c.lift, c.owned, c.up = true, {true, true, true, false, false}, {1, 0, 1, 0, 0}
+	for &r, i in c.rooms do r.open = i < 5
+	c.rooms[0] = {true, {1, 2, false}, 0, 690}
+	c.rooms[1] = {true, {2, 3, false}, 70, 1000}
+	c.rooms[3] = {true, {1, 1, false}, 20, 140}
+	c.queue = {{3, 2, false}, {4, 4, true}, {2, 1, false}, {}}
+	c.guest_in, c.order_in, g.ct.queued = 2, 30, 3
+	c.orders = {{1, 3, 8, 8}, {4, 4, 6, 2}, {}}
+	c.ships = {{to = 2, left = 700}, {to = 1, loot = 3400, find = 3}, {}}
+	g.ct.was = {1, 2, 0}
+}
+city_all :: proc(g: ^Game) {
+	citied(g)
+	space_world := [len(World_Up)]int{4, 4, 3, 4}
+	s := &g.farm.space
+	c := &s.city
+	s.world, s.crubels = space_world, 840000
+	for l, i in s.world do g.sp.world[i] = f32(l)
+	c.owned, c.up = true, {3, 2, 2, 3, 1}
+	for &r, i in c.rooms do if i > 3 do r = {true, {i % 4 + 1, 2, i == 6}, i == 5 ? 0 : 60 + f32(i) * 8, 2300}
+	for &on, i in c.finds do on = i % 5 != 3
+	c.ships[2] = {}
+	c.box = 1e6
+	c.trader = {kind = 3, ware = .Grow, price = 9600, haggled = 1}
+	c.boosts[int(Ware.Tips)] = 400
+	c.trader_in = 100
+}
+
 space_all :: proc(g: ^Game) {
 	spaced(g)
 	s := &g.farm.space

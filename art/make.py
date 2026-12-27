@@ -3,7 +3,7 @@
 The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
 import json, os, subprocess, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-import animals, crops, space, town, world
+import animals, city, crops, space, town, world
 from kit import strip
 TESSERA = '../../tessera/target/release/tessera.exe'
 os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
@@ -91,6 +91,11 @@ frames('space_cards', space.cards())
 frames('world_icons', space.icons())
 frames('space_produce', space.produce())
 for f in space.CROPS: frames(f.__name__, space.ages(f), [{'name': n, 'from': i, 'to': i} for i, n in enumerate(AGES)])
+
+# the city over it
+frames('city', [city.deck()])
+for f in (city.hotel, city.diner, city.docks, city.museum, city.bazaar): frames(f.__name__, [city.ghost(f()), f()])
+for n in ('lift', 'aliens', 'rooms', 'ships', 'trips', 'finds', 'wares'): frames(n, getattr(city, n)())
 
 # snow, over pictures that are finished by now
 from PIL import Image

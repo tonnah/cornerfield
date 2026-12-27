@@ -10,7 +10,7 @@ To look at it without a window, and without touching the save, from this folder:
 
     python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
     python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.ready, space.new, space, space.build, space.world, space.all, star
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.ready, space.new, space, space.build, space.world, space.all, lift, city.new, city, city.all, hotel, diner, docks, museum, bazaar, bazaar.buy, star
     python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
@@ -61,6 +61,15 @@ To look at it without a window, and without touching the save, from this folder:
   mine (best on crystal), home (pays for each of: crops, water, light, another home next door), beacon (crops sell for more). Dragging one moves it, for nothing.
 - The engine on the right brings the planet to life: air, water, soil and life, four steps each, and each step shows.
 - Every 3 to 6 minutes a star falls; clicking it pays. Only while somebody is there. Raids, choices, break-ins and strikes wait while you are in space.
+
+### The city
+
+- On the planet a lift can be finished for 20,000 crubels. It goes up to a city with five buildings to buy; each has three upgrades. Clicking a building takes what waits there and opens its panel.
+- **Hotel:** saucers bring four kinds of aliens, each at home in one kind of room: hot, wet, dark or without weight. Pick a guest, then a room. The right room pays in full, a wrong one less than half; guests with a crown pay three times as much. A night takes a minute, and nobody loses patience. Six more rooms can be bought.
+- **Diner:** wants a number of one crop. What is harvested on the planet counts and is still sold as usual; the dish pays on top. The cross sends an order away.
+- **Docks:** ships go out for 5, 20 or 60 minutes, also while the game is shut, and bring crubels and sometimes a find.
+- **Museum:** twelve finds, from ships, falling stars and the trader. Each makes the city earn 6% more, and visitors fill the box.
+- **Bazaar:** a trader comes by with something that helps for ten minutes, or a find that is missing. Haggling makes it cheaper until they have had enough and leave.
 - With the game shut: crops grow for 8 hours, homes and mines hold 20 minutes' worth, drones work for 20 minutes.
 
 ## Where things are
@@ -75,11 +84,13 @@ To look at it without a window, and without touching the save, from this folder:
 | `src/animals_view.odin` | drawing that |
 | `src/space.odin` | the rocket and the planet; everything to balance is at the top |
 | `src/space_view.odin` | drawing that |
+| `src/city.odin` | the city over it; everything to balance is at the top |
+| `src/city_view.odin` | drawing that |
 | `src/weather.odin` | the hours of sun and moon, what the weather does, reading Open-Meteo's answers |
 | `src/net.odin` | asking for them, in the background (Windows' own WinHTTP) |
 | `src/view.odin` | drawing |
 | `src/main.odin` | the `App`: window, saving (`cornerfield.sav`, text next to the exe), the moments to look at |
-| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, `space.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
+| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, `space.py`, `city.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
 | `art/sheet.py` | captures side by side on a made-up wallpaper |
 | `sounds/*.snd` | recipes, see goomengine's `SOUNDS.md` |
 

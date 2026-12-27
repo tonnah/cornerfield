@@ -1,0 +1,17 @@
+{
+ "size": [
+  64,
+  100
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/hotel.png",
+ "layers": [
+  {
+   "name": "hotel",
+   "strip": "parts/hotel.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

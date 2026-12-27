@@ -1,0 +1,17 @@
+{
+ "size": [
+  14,
+  14
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/wares.png",
+ "layers": [
+  {
+   "name": "wares",
+   "strip": "parts/wares.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

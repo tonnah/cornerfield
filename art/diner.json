@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  52
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/diner.png",
+ "layers": [
+  {
+   "name": "diner",
+   "strip": "parts/diner.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -104,7 +104,7 @@ draw_space_sky :: proc(g: ^Game) {
 		}
 	}
 	for k in 0 ..< 5 do rl.DrawEllipse(i32(76 + k * 21), i32(34 + (k * 7) % 11), 24, 5 + f32(k % 3) * 2, rl.Fade(k % 2 == 0 ? VIOLET : WATER, .07 * shown))
-	pic(.Homeworld, 0, 119, 9 + math.sin(t * .2) * 1.2, rl.Fade(rl.WHITE, shown))
+	pic(.Homeworld, 0, 74, 9 + math.sin(t * .2) * 1.2, rl.Fade(rl.WHITE, shown))
 	if world_done(&g.farm.space) == len(World_Up) * STEPS_WORLD do for x in 0 ..< 150 { // northern lights over a living world
 		u := f32(x)
 		y := 34 + math.sin(u * .06 + t * .5) * 7 + math.sin(u * .13 - t * .3) * 3
@@ -146,6 +146,7 @@ draw_space :: proc(g: ^Game) {
 		crubel(ENGINE.x + 16, ENGINE.y - 4 - math.abs(math.sin(t * 2.4)) * 3)
 		break
 	}
+	draw_lift_foot(g)
 	draw_rocket(g, LANDER, rl.WHITE)
 	draw_exhaust(g, LANDER, goom.mix(DUST, WHITE, .45))
 
@@ -334,6 +335,10 @@ draw_space_face :: proc(g: ^Game) {
 	goom.txt(n, x + 15, y + 5, NIGHT)
 	goom.txt(n, x + 15, y + 4, g.shy > 0 ? RED : WHITE)
 
+	if g.at == .City {
+		draw_city_rail(g)
+		return
+	}
 	box(60, 152, 173, 3, NIGHT)
 	box(60, 152, 173, 1, STEEL_LIGHT)
 	for i in 0 ..< 8 {

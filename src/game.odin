@@ -182,6 +182,8 @@ Snd :: enum {
 	Build,
 	Star,
 	World,
+	Bell,
+	Saucer,
 }
 
 SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
@@ -242,6 +244,19 @@ Pic :: enum {
 	Pumpkin,
 	Sunflower,
 	Moonflower,
+	City, // the deck and what is far behind it
+	Hotel, // in the order of Spot; to be had, then as it stands
+	Diner,
+	Docks,
+	Museum,
+	Bazaar,
+	Lift,
+	Aliens, // three pictures of each kind
+	Rooms, // in the order of Climate
+	Ships,
+	Trips,
+	Finds,
+	Wares,
 	Rocket,
 	Planet, // by how good the soil is
 	Pools, // by how much water there is
@@ -302,7 +317,10 @@ Game :: struct {
 	input:   goom.Input,
 	at:      At,
 	trip:    f32, // seconds since the car set off; 0: it is parked
-	walk:    f32, // seconds since the step into the barn; 0: not in it
+	walk:    f32, // seconds since the step into the barn, or into the lift; 0: in neither
+	walk_to: At,
+	ct:      City_Show,
+	spot:    Spot, // whose panel it is, in the city
 	fly:     f32, // seconds since the rocket was lit; 0: it stands
 	sp:      Space_Show,
 	roam:    [HERD]Roam,
@@ -504,6 +522,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	walk_step(g, dt)
 	fly_step(g, dt)
 	space_live(g, dt)
+	city_live(g, dt)
 	roam_step(g, dt)
 	dog_step(g, dt)
 	raid_step(g, dt)
@@ -571,7 +590,11 @@ solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
 		return false
 	}
 	if g.at == .Pasture do return goom.point_in(p, BARN) || p.y >= 72
-	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE)
+	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE) || goom.point_in(p, LIFT_SPACE)
+	if g.at == .City {
+		for k in Spot do if goom.point_in(p, spot_place(k)) do return true
+		return false
+	}
 	if goom.point_in(p, SHED) || goom.point_in(p, ROCKET) do return true
 	if p.y >= 68 && p.x > 46 && p.x < 192 do return true
 	if in_oval(p, {31, 47}, 31, 31) do return true
@@ -598,6 +621,7 @@ panel :: proc(u: ^goom.Ui, g: ^Game) {
 	case .Firm:   firm_panel(u, g)
 	case .Choice: choice_panel(u, g)
 	case .World:  world_panel(u, g)
+	case .City:   city_panel(u, g)
 	case .Told:
 	}
 }
@@ -659,6 +683,9 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		return
 	case .Space:
 		space_press(g, in_)
+		return
+	case .City:
+		city_press(g, m)
 		return
 	}
 	if g.placing {

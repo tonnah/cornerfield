@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  62
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/museum.png",
+ "layers": [
+  {
+   "name": "museum",
+   "strip": "parts/museum.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

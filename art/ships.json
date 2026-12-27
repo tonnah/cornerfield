@@ -1,0 +1,17 @@
+{
+ "size": [
+  18,
+  12
+ ],
+ "fps": 10,
+ "frames": 3,
+ "out": "../assets/ships.png",
+ "layers": [
+  {
+   "name": "ships",
+   "strip": "parts/ships.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

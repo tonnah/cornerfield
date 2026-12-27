@@ -1,0 +1,17 @@
+{
+ "size": [
+  25,
+  23
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/rooms.png",
+ "layers": [
+  {
+   "name": "rooms",
+   "strip": "parts/rooms.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

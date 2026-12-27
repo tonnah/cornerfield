@@ -1,0 +1,20 @@
+// A small saucer wobbling down on to a landing pad
+length 1.8
+loud -29
+room .6 wet .35 dark .5
+
+layer wobble
+  hum 260>180@.6>90 edge .3 spread .5 voices 4
+  wobble 11 deep .5
+  low 1600
+  env 0>.8@.2>1@.5>.4@.8>0
+layer air
+  air gust .4
+  band 900>400 q .7
+  env 0>.6@.4>0
+  gain .5
+layer down
+  hit hard .3
+  body metal size .6 ring .2
+  low 1500
+  at 1.35

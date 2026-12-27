@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  50
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/bazaar.png",
+ "layers": [
+  {
+   "name": "bazaar",
+   "strip": "parts/bazaar.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -8,6 +8,7 @@ Filled in by Claude from "a tiny farming simulator in the corner of the desktop,
 | **Colours**: which few, and which never? | Only Tessera's `apollo` palette. Many greens, warm wood and earth, flowers as sparks. No pure black or white |
 | **Pixels**: how chunky? Outlines? Flat or shaded? | 240x176, twice as big on the screen. Shaded, light from the top left, outlines in a darker shade of what they go round |
 | **Space** | The same palette from its other end: violet, night blue and grey steel instead of wood, green only where the player has brought it |
+| **City** | Night all day: violet and night blue behind, light from windows and signs. What is not owned yet is only its outline in light |
 | **Shapes**: round, square, ragged, thin? | Round clumps, ragged edges, everything a little overgrown |
 | **Letters**: which font, how big, capitals? | raylib's own at 10 for names, 3x5 digits for prices. As little as possible |
 | **How things move**: snappy, heavy, floaty, stiff? | Leaning in the wind, gusts from the left. Plants rustle under the mouse |

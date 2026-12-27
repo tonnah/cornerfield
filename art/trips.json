@@ -1,0 +1,17 @@
+{
+ "size": [
+  12,
+  12
+ ],
+ "fps": 10,
+ "frames": 3,
+ "out": "../assets/trips.png",
+ "layers": [
+  {
+   "name": "trips",
+   "strip": "parts/trips.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

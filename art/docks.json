@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  82
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/docks.png",
+ "layers": [
+  {
+   "name": "docks",
+   "strip": "parts/docks.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

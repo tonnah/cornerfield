@@ -179,7 +179,7 @@ WALK :: f32(.7) // seconds; the places change half way
 
 through :: proc(g: ^Game) {
 	if on_the_way(g) do return
-	g.walk = .001
+	g.walk, g.walk_to = .001, g.at == .Farm ? .Pasture : .Farm
 	g.placing, g.hold = false, .None
 	if g.board != .Choice do g.open = false
 	say(g, .Rustle, .7, .8)
@@ -190,7 +190,7 @@ walk_step :: proc(g: ^Game, dt: f32) {
 	was := g.walk
 	g.walk += dt
 	if was < WALK / 2 && g.walk >= WALK / 2 {
-		g.at = g.at == .Farm ? .Pasture : .Farm
+		g.at = g.walk_to
 		g.fx, g.flyers, g.pours, g.due = {}, {}, {}, 0
 	}
 	if g.walk >= WALK do g.walk = 0
@@ -308,7 +308,7 @@ raid_begin :: proc(g: ^Game, who: Prowler) {
 raid_step :: proc(g: ^Game, dt: f32) {
 	f := &g.farm
 	r := &g.raid
-	if g.at == .Space do return // they wait until somebody is back
+	if in_space(g) do return // they wait until somebody is back
 	for &t in g.tufts do t.t = max(t.t - dt, 0)
 	if g.at == .Pasture do g.missing = 0
 	if r.phase == .None {

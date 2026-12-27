@@ -152,6 +152,7 @@ Space :: struct {
 	picked:  [len(SPACE_CROPS)]int,
 	star:    int, // the tile one lies on, counted from 1
 	star_in: f32,
+	city:    City, // city.odin
 }
 
 Job :: struct { // what a hive's drone just did
@@ -210,7 +211,7 @@ frontier :: proc(s: ^Space, i: int) -> bool {
 	return false
 }
 space_sells :: proc(s: ^Space, crop: int) -> int {
-	return int(math.round(f32(SPACE_CROPS[crop].sells) * (1 + BEACON_GIVES * f32(building_count(s, .Beacon)))))
+	return int(math.round(f32(SPACE_CROPS[crop].sells) * (1 + BEACON_GIVES * f32(building_count(s, .Beacon))) * (s.city.boosts[int(Ware.Sell)] > 0 ? 1.5 : 1)))
 }
 star_pays :: proc(s: ^Space) -> int {
 	best := 0
@@ -285,6 +286,8 @@ misting :: proc(s: ^Space) -> bool {return s.mist < MIST_SECS && building_count(
 // Also run, a second at a time, for the time the game was shut. What the drones did goes to `did`, by the tile of their hive.
 space_step :: proc(s: ^Space, dt: f32, drones := true, did: ^[TILES]Job = nil) {
 	if !s.rocket do return
+	city_step(s, dt)
+	summer: f32 = s.city.boosts[int(Ware.Grow)] > 0 ? 2 : 1
 	r := reaches(s)
 	s.mist -= dt
 	if s.mist <= 0 do s.mist += MIST_EVERY + MIST_SECS
@@ -292,7 +295,7 @@ space_step :: proc(s: ^Space, dt: f32, drones := true, did: ^[TILES]Job = nil) {
 	for &t, i in s.tiles {
 		if !t.open do continue
 		if t.crop > 0 && r[i].air && t.wet > 0 {
-			t.grow = min(t.grow + dt * AIR_GROWS[world_level(s, .Air)] * (1 + LAMP_GIVES * f32(r[i].lamps)) / SPACE_CROPS[t.crop - 1].secs, 1)
+			t.grow = min(t.grow + dt * summer * AIR_GROWS[world_level(s, .Air)] * (1 + LAMP_GIVES * f32(r[i].lamps)) / SPACE_CROPS[t.crop - 1].secs, 1)
 		}
 		t.wet = max(t.wet - dt / (SPACE_DRY * WATER_KEEPS[world_level(s, .Water)]), 0)
 		if mist && r[i].water do t.wet = min(t.wet + dt * .4, 1)
@@ -328,6 +331,7 @@ space_gather :: proc(s: ^Space, i: int) -> (n, pay: int) {
 	pay = space_sells(s, t.crop - 1) * n
 	s.crubels += pay
 	s.picked[t.crop - 1] += n
+	diner_gets(&s.city, t.crop - 1, n)
 	t.crop, t.grow = 0, 0
 	return
 }
@@ -368,6 +372,7 @@ space_mend :: proc(s: ^Space) {
 	s.bee = clamp(s.bee, 0, DRONE_SECS)
 	s.star = clamp(s.star, 0, TILES)
 	s.star_in = clamp(s.star_in, 0, STAR_MOST)
+	city_mend(&s.city)
 }
 
 // ---------------------------------------------------------------- the flight
@@ -539,6 +544,11 @@ space_press :: proc(g: ^Game, in_: goom.Input) {
 		n := star_pays(s)
 		s.star = 0
 		s.crubels += n
+		if s.city.owned[int(Spot.Museum)] && rand.float32() < STAR_FINDS { // there was something in it
+			more := find_take(g, rand.int_max(len(FINDS)))
+			s.crubels += more
+			n += more
+		}
 		crubels_fly(g, tile_middle(i), n)
 		goom.burst(&g.fx, tile_middle(i), 22, 90, rl.Color{232, 193, 112, 255}, {5, 3})
 		say(g, .Good, 1.2)
@@ -568,6 +578,18 @@ space_press :: proc(g: ^Game, in_: goom.Input) {
 		} else do say(g, .Tick)
 		s.seed = k
 		g.dirty = true
+		return
+	}
+	if goom.point_in(m, LIFT_SPACE) && w.plan == 0 {
+		if s.city.lift {
+			ride(g, .City)
+			return
+		}
+		if !spend(g, LIFT_COST) do return
+		s.city.lift = true
+		say(g, .Buy)
+		say(g, .World, wait = .3)
+		goom.burst(&g.fx, {LIFT_SPACE.x + 11, 60}, 30, 90, ICY, {5, 24})
 		return
 	}
 	if i < 0 {

@@ -123,6 +123,7 @@ At :: enum {
 	Town,
 	Pasture, // animals.odin
 	Space, // space.odin
+	City, // city.odin, over that
 }
 Board :: enum { // what the panel has on it
 	Stall,
@@ -130,6 +131,7 @@ Board :: enum { // what the panel has on it
 	Choice,
 	Told, // what came of it
 	World, // in space
+	City,
 }
 
 STREET :: 122 // the feet of the buildings
@@ -392,7 +394,7 @@ town_live :: proc(g: ^Game, dt: f32) {
 	f := &g.farm
 	g.needle = goom.approach(g.needle, f32(f.moral), 3, dt)
 	for &r in g.robbed do r = max(r - dt, 0)
-	if g.at == .Space do return // nobody can ask anything there, nor do any harm here
+	if in_space(g) do return // nobody can ask anything there, nor do any harm here
 	any := false
 	for s in f.firms do any ||= s.owned
 	if !any do return
