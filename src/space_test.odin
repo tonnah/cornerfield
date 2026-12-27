@@ -40,6 +40,9 @@ test_the_rocket_there_and_back :: proc(t: ^testing.T) {
 	click(g, middle(ROCKET))
 	testing.expect_value(t, f.parts, 0)
 	f.coins = ROCKET_COST + 7
+	click(g, middle(ROCKET)) // money is not all
+	testing.expect_value(t, f.parts, 0)
+	finished_farm(f)
 	for _, i in ROCKET_PARTS {
 		testing.expect(t, f.parts == i && !f.space.rocket)
 		click(g, middle(ROCKET))
@@ -252,6 +255,7 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			had := s.crubels
 			for k in Spot do if c.owned[int(k)] do city_collect(g, k)
 			desk_work(g)
+			uptown_work(g, false)
 			if c.owned[int(Spot.Docks)] do for i in 0 ..< ships(c) do if c.ships[i].to == 0 && s.crubels > TRIPS[1].cost * 2 {
 				c.ships[i] = {to = 2, left = TRIPS[1].mins * 60}
 				s.crubels -= TRIPS[1].cost
@@ -288,8 +292,9 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 				if DIG_COST < cheap do cheap, what = DIG_COST, 90
 			} else do for k in Table do if !s.casino.tables[int(k)] && TABLES[k].cost < cheap do cheap, what = TABLES[k].cost, 90 + int(k)
 		}
-		if city && !c.lift && LIFT_COST < cheap do cheap, what = LIFT_COST, 40
-		if c.lift do for k in Spot {
+		if city && !c.lift && cable_ready(s) && CABLE_PARTS[c.cable] < cheap do cheap, what = CABLE_PARTS[c.cable], 40
+		if c.lift && !c.top.tram && TRAM_COST < cheap do cheap, what = TRAM_COST, 41
+		if c.lift do for k in Spot do if street(k) == .City || c.top.tram {
 			if !c.owned[int(k)] {
 				if SPOTS_IN_CITY[k].cost < cheap do cheap, what = SPOTS_IN_CITY[k].cost, 50 + int(k)
 			} else if cost, more := spot_up_price(c, k); more && cost < cheap do cheap, what = cost, 60 + int(k)
@@ -298,12 +303,18 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			if ROOM_PRICES[i] < cheap do cheap, what = ROOM_PRICES[i], 70 + i
 			break
 		}
+		if c.owned[int(Spot.Embassy)] do for l, i in c.top.friends do if l < len(GIFTS) && GIFTS[l] < cheap do cheap, what = GIFTS[l], 100 + i
+		if c.owned[int(Spot.Tower)] do if cost, more := floor_price(c); more && cost < cheap do cheap, what = cost, 110
 		if what < 0 {
 			all = sec
 			break
 		}
 		if s.crubels < cheap do continue
 		switch {
+		case what == 110:
+			n := floors_n(c)
+			c.top.floors[n] = n % 5 == 3 ? 2 : n % 5 == 4 ? 3 : 1
+		case what >= 100: c.top.friends[what - 100] += 1
 		case what >= 90:
 			s.casino.open, s.casino.tables[0], s.casino.tables[what - 90] = true, true, true
 			log.infof("casino, table %d after %d min", what - 90, sec / 60)
@@ -311,11 +322,16 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 		case what >= 60: c.up[what - 60] += 1
 		case what >= 50:
 			c.owned[what - 50] = true
+			uptown_bought(c, Spot(what - 50))
 			if what == 50 do c.rooms[0].open, c.rooms[1].open = true, true
 			log.infof("%v after %d min", Spot(what - 50), sec / 60)
 		case what == 40:
-			c.lift = true
-			log.infof("lift after %d min", sec / 60)
+			c.cable += 1
+			c.lift = c.cable == len(CABLE_PARTS)
+			log.infof("lift %d/5 after %d min, %.0f%% of the planet", c.cable, sec / 60, planet_done(s) * 100)
+		case what == 41:
+			c.top.tram = true
+			log.infof("tram after %d min", sec / 60)
 		case what == 30: s.tiles[land].open = true
 		case what == 20:
 			k := ORDER[built]
@@ -334,10 +350,11 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			if what == 6 do last = sec
 		}
 		s.crubels -= cheap
-		name := what >= 90 ? "casino" : what == 30 ? "land" : what == 20 ? "building" : what >= 70 ? "room" : what >= 60 ? "city upgrade" : what >= 50 ? "city building" : what == 40 ? "lift" : what >= 10 ? "world" : "crop"
+		name := what == 110 ? "floor" : what >= 100 ? "gift" : what >= 90 ? "casino" : what == 30 ? "land" : what == 20 ? "building" : what >= 70 ? "room" : what >= 60 ? "city upgrade" : what >= 50 ? "city building" : what == 41 ? "tram" : what == 40 ? "lift" : what >= 10 ? "world" : "crop"
 		append(&levels, Level{name, sec, cheap})
 	}
-	levels_log(city ? "space and city" : "space alone", levels[:])
+	longest := levels_log(city ? "space and city" : "space alone", levels[:])
+	if city do testing.expect(t, longest <= 30)
 	log.infof("with the city: %v; it made %d", city, made)
 	night := s^
 	for i in 0 ..< AWAY_MOST do space_step(&night, 1, i < DRONE_SHIFT)

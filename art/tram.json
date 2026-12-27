@@ -1,0 +1,17 @@
+{
+ "size": [
+  24,
+  28
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/tram.png",
+ "layers": [
+  {
+   "name": "tram",
+   "strip": "parts/tram.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -146,7 +146,7 @@ draw :: proc(g: ^Game, _: ^Art) {
 	case .Town:    draw_town(g, sun, dark)
 	case .Pasture: draw_pasture(g, sun, dark)
 	case .Space:   draw_space(g)
-	case .City:    draw_city(g)
+	case .City, .Uptown: draw_city(g)
 	case .Casino:  draw_casino(g)
 	}
 	draw_face(g)
@@ -168,7 +168,7 @@ draw :: proc(g: ^Game, _: ^Art) {
 	if free && g.at == .Farm do draw_hover(g)
 	if free && g.at == .Pasture do draw_pasture_hover(g)
 	if free && g.at == .Space do draw_space_hover(g)
-	if free && g.at == .City do draw_city_hover(g)
+	if free && in_city(g) do draw_city_hover(g)
 	if g.shop > 0 do draw_shop(g)
 	if g.placing do pic(.Sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
 }

@@ -255,7 +255,16 @@ Pic :: enum {
 	Docks,
 	Museum,
 	Bazaar,
+	Theatre,
+	Clinic,
+	Vault,
+	Embassy,
+	Tower,
 	Lift,
+	Tram,
+	Acts,
+	Cures,
+	Floors, // in the order of Floor, then the roof
 	Aliens, // three pictures of each kind
 	Rooms, // in the order of Climate
 	Ships,
@@ -613,8 +622,8 @@ solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
 	if g.at == .Pasture do return goom.point_in(p, BARN) || p.y >= 72
 	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE) || goom.point_in(p, LIFT_SPACE) || goom.point_in(p, DOME)
 	if g.at == .Casino do return p.x > 5 && p.x < W - 5 && p.y > 4
-	if g.at == .City {
-		for k in Spot do if goom.point_in(p, spot_place(k)) do return true
+	if in_city(g) {
+		for k in Spot do if street(k) == g.at && goom.point_in(p, spot_place(k)) do return true
 		return false
 	}
 	if goom.point_in(p, SHED) || goom.point_in(p, ROCKET) do return true
@@ -707,7 +716,7 @@ press :: proc(g: ^Game, in_: goom.Input) {
 	case .Space:
 		space_press(g, in_)
 		return
-	case .City:
+	case .City, .Uptown:
 		city_press(g, m)
 		return
 	case .Casino:
@@ -748,6 +757,10 @@ press :: proc(g: ^Game, in_: goom.Input) {
 	if goom.point_in(m, ROCKET) {
 		if f.space.rocket {
 			launch(g)
+			return
+		}
+		if !rocket_ready(f) {
+			say(g, .No)
 			return
 		}
 		if !pay(g, ROCKET_PARTS[f.parts]) do return

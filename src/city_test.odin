@@ -45,8 +45,14 @@ test_up_and_down_in_the_lift :: proc(t: ^testing.T) {
 	g.at, s.city = .Space, {}
 	click(g, middle(LIFT_SPACE))
 	testing.expect(t, !s.city.lift)
-	s.crubels = LIFT_COST
-	click(g, middle(LIFT_SPACE))
+	s.crubels = CABLE_COST
+	click(g, middle(LIFT_SPACE)) // money is not all
+	testing.expect(t, s.city.cable == 0 && s.crubels == CABLE_COST)
+	finished_planet(s)
+	for _, i in CABLE_PARTS {
+		testing.expect(t, s.city.cable == i && !s.city.lift)
+		click(g, middle(LIFT_SPACE))
+	}
 	testing.expect(t, s.city.lift && s.crubels == 0 && g.at == .Space)
 	click(g, middle(LIFT_SPACE))
 	stay(g, 1)
@@ -238,8 +244,8 @@ test_city_pays :: proc(t: ^testing.T) {
 		defer free(g)
 		s := &g.farm.space
 		c := &s.city
-		c.owned = stage == 0 ? {true, false, false, false, false} : stage == 1 ? {true, true, true, false, false} : {true, true, true, true, true}
-		c.up = stage == 0 ? {} : stage == 1 ? {1, 0, 0, 0, 0} : {3, 3, 3, 3, 3}
+		c.owned = stage == 0 ? {0 = true} : stage == 1 ? {0 = true, 1 = true, 2 = true} : {0 ..= 4 = true}
+		c.up = stage == 0 ? {} : stage == 1 ? {0 = 1} : {0 ..= 4 = 3}
 		for &r, i in c.rooms do r.open = i < open_rooms[stage]
 		for &on, i in s.seeds do on = i < seeds[stage]
 		c.guest_in, c.order_in, c.trader_in = 0, 0, 1e9

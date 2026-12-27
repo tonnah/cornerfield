@@ -6,7 +6,7 @@ import "core:math"
 import goom "../../goomengine/goom"
 import rl "vendor:raylib"
 
-SPOT_FOOT := [Spot]f32{.Hotel = 97, .Diner = 49, .Docks = 79, .Museum = 59, .Bazaar = 47} // the row of the picture that stands on the deck
+SPOT_FOOT := [Spot]f32{.Hotel = 97, .Diner = 49, .Docks = 79, .Museum = 59, .Bazaar = 47, .Theatre = 65, .Clinic = 51, .Vault = 53, .Embassy = 61, .Tower = 23} // the row of the picture that stands on the deck
 WINDOW_X := [4]f32{9, 22, 35, 48} // of the hotel's picture, as art/city.py has them
 WINDOW_Y := [2]f32{42, 61}
 SHIP_AT := [SHIPS]rl.Vector2{{26, 16}, {3, 36}, {26, 56}} // of the docks'
@@ -32,15 +32,39 @@ draw_lift_foot :: proc(g: ^Game) {
 	r := LIFT_SPACE
 	goom.place("lift", r)
 	over := goom.point_in(g.input.mouse, r) && !on_the_way(g) && g.sp.plan == 0 && !(g.open && goom.point_in(g.input.mouse, PANEL))
+	top := c.lift ? 0 : r.y + 40 - f32(c.cable) * 13
+	if c.cable > 0 { // it grows out of its foot
+		box(r.x + 9, top, 1, r.y + 40 - top, {168, 181, 178, 255})
+		box(r.x + 11, top, 1, r.y + 40 - top, {87, 114, 119, 255})
+		for y := r.y + 38; y > top; y -= 4 do box(r.x + 10, y, 1, 1, {129, 151, 150, 255})
+		if !c.lift do box(r.x + 8, top - 1, 5, 2, int(g.time * 2) % 2 == 0 ? AMBER : STEEL_LIGHT)
+	}
 	if c.lift {
-		box(r.x + 9, 0, 1, r.y + 28, {168, 181, 178, 255})
-		box(r.x + 11, 0, 1, r.y + 28, {87, 114, 119, 255})
 		for k in 0 ..< 3 do box(r.x + 9, math.mod(g.time * 14 + f32(k) * 22, 62), 3, 1, ICY)
 	}
 	pic(.Lift, c.lift ? 1 : 0, r.x - 1, r.y - (over ? 1 : 0), over ? rl.WHITE : {230, 230, 240, 255})
 	if c.lift {
 		if city_waits(c) do crubel(r.x + 7, r.y + 13 - math.abs(math.sin(g.time * 2.4)) * 3)
-	} else if over do price_o(r.x + 11, r.y + 26, LIFT_COST, s.crubels >= LIFT_COST)
+	} else if over {
+		cost := CABLE_PARTS[c.cable]
+		draw_done(r.x + 11, r.y + 21, planet_done(s), CABLE_NEEDS[c.cable])
+		if cable_ready(s) do price_o(r.x + 11, r.y + 28, cost, s.crubels >= cost)
+		else {
+			digits_o(money(cost), r.x + 16, r.y + 28, STEEL_LIGHT)
+			crubel(r.x + 6 - math.floor(digits_w(money(cost)) / 2), r.y + 27)
+		}
+	}
+}
+
+// How much of a place is finished, and the notch it has to reach before the next part can be had.
+draw_done :: proc(cx, y, done, needs: f32) {
+	WIDE :: 36
+	x := math.floor(cx - WIDE / 2)
+	ok := enough(done, needs)
+	box(x - 1, y - 1, WIDE + 2, 6, NIGHT)
+	box(x, y, WIDE, 4, STEEL_DARK)
+	box(x, y, math.round(WIDE * min(done, 1)), 4, ok ? GREEN : AMBER)
+	box(x + math.round(WIDE * needs) - 1, y - 2, 1, 8, WHITE)
 }
 
 // A price in crubels on top of whatever is there, centred.
@@ -58,7 +82,8 @@ draw_city :: proc(g: ^Game) {
 	c, w := &s.city, &g.ct
 	t := g.time
 	m := g.input.mouse
-	pic(.City, 0, 0, 0)
+	uptown := g.at == .Uptown
+	pic(.City, uptown ? 1 : 0, 0, 0)
 	for k in 0 ..< 5 { // traffic between the towers
 		n := f32(k)
 		way: f32 = k % 2 == 0 ? 1 : -1
@@ -67,7 +92,7 @@ draw_city :: proc(g: ^Game) {
 		box(x, y, 4, 2, k % 3 == 0 ? PINK : k % 3 == 1 ? ICY : AMBER)
 		for q in 1 ..< 5 do box(x - way * f32(q) * 2 + (way > 0 ? 0 : 3), y + 1, 1, 1, rl.Fade(k % 3 == 0 ? PINK : k % 3 == 1 ? ICY : AMBER, .6 - f32(q) * .12))
 	}
-	for k in Spot {
+	for k in Spot do if street(k) == g.at {
 		r := spot_place(k)
 		goom.place(goom.lower_name(k), r)
 		over := goom.point_in(m, r) && !on_the_way(g) && !(g.open && goom.point_in(m, PANEL)) || g.open && g.board == .City && g.spot == k
@@ -81,13 +106,17 @@ draw_city :: proc(g: ^Game) {
 		if posed do goom.pose_end()
 	}
 	draw_folk_of_all_kinds(g)
-	goom.place("lift", LIFT_CITY)
-	over := goom.point_in(m, LIFT_CITY) && !on_the_way(g)
-	pic(.Lift, 2, LIFT_CITY.x - 1, LIFT_CITY.y + LIFT_CITY.height - 53 - (over ? 1 : 0), over ? rl.WHITE : {230, 230, 240, 255})
-	if space_waits(s) do crubel(LIFT_CITY.x + 7, LIFT_CITY.y - 10 - math.abs(math.sin(t * 2.4)) * 3)
+	draw_tram(g)
+	if !uptown {
+		goom.place("lift", LIFT_CITY)
+		over := goom.point_in(m, LIFT_CITY) && !on_the_way(g)
+		pic(.Lift, 2, LIFT_CITY.x - 1, LIFT_CITY.y + LIFT_CITY.height - 53 - (over ? 1 : 0), over ? rl.WHITE : {230, 230, 240, 255})
+		if space_waits(s) do crubel(LIFT_CITY.x + 7, LIFT_CITY.y - 10 - math.abs(math.sin(t * 2.4)) * 3)
+	}
 
-	for k in Spot { // over all that stands there
+	for k in Spot do if street(k) == g.at { // over all that stands there
 		r := spot_place(k)
+		if k == .Tower do r.y = TOWER_FEET - f32(floors_n(c)) * FLOOR_TALL - 2
 		cx := math.round(r.x + r.width / 2)
 		b := math.abs(math.sin(t * 2.4 + f32(int(k)))) * 3
 		y := k == .Hotel ? r.y - 14 : r.y - 9
@@ -101,7 +130,7 @@ draw_city :: proc(g: ^Game) {
 			for q in 0 ..< 3 do box(cx - 3 + f32(q) * 3, y + 3 - b, 1, 1, int(t * 3) % 3 == q ? PINK : NIGHT)
 		}
 	}
-	if w.saucer > 0 { // from the right, down on to the roof, and off
+	if w.saucer > 0 && !uptown { // from the right, down on to the roof, and off
 		r := spot_place(.Hotel)
 		u := 1 - w.saucer
 		at := rl.Vector2{r.x + 30, r.y + 8}
@@ -165,6 +194,7 @@ draw_spot_life :: proc(g: ^Game, k: Spot, x, y: f32) {
 		for q in 0 ..< 2 do glow({x + 9 + f32(q) * 26, y + 29}, 8, AMBER, .5 + math.sin(t * 2 + f32(q) * 2) * .15)
 		if c.trader.kind > 0 do alien(c.trader.kind, blinks(t, 5), x + 16, y + 24)
 		if g.ct.sulk > 0 do for q in 0 ..< 4 do box(x + 12 + f32(q) * 7, y + 24 - math.mod(t * 20 + f32(q) * 5, 14), 2, 2, rl.Fade(RED, .7))
+	case .Theatre ..= .Tower: draw_uptown_life(g, k, x, y)
 	}
 }
 
@@ -172,17 +202,22 @@ draw_folk_of_all_kinds :: proc(g: ^Game) {
 	c := &g.farm.space.city
 	t := g.time
 	many := 0
-	for on in c.owned do many += int(on)
-	from: f32 = c.owned[int(Spot.Hotel)] ? 94 : 13 // clear of those who wait
-	wide := 227 - from
+	for on, i in c.owned do many += int(on && street(Spot(i)) == g.at)
+	from: f32 = g.at == .Uptown ? 34 : c.owned[int(Spot.Hotel)] ? 94 : 13 // clear of those who wait
+	to: f32 = g.at == .Uptown ? 227 : 208
+	wide := to - from
 	for k in 0 ..< many + 2 { // on their way somewhere
 		n := f32(k)
 		way: f32 = k % 2 == 0 ? 1 : -1
 		x := math.mod(n * 61 + way * t * (6 + math.mod(n * 2.3, 5)) + 1e4 * wide, wide) + from
 		y := 143 - f32(k % 2) * 3
-		edge := clamp(min(x - from, 227 - x) / 10, 0, 1)
+		edge := clamp(min(x - from, to - x) / 10, 0, 1)
 		box(x - 4, y - 1, 9, 2, rl.Fade(NIGHT, .35 * edge))
 		alien(k % KINDS + 1, int(t * 4 + n) % 2, x - 7, y - 15 - math.abs(math.sin(t * 5 + n)) * 1.5, rl.Fade(rl.WHITE, edge), way < 0)
+	}
+	if g.at == .Uptown {
+		draw_waiting_room(g)
+		return
 	}
 	for q, i in c.queue do if q.kind > 0 { // before the hotel, with their bags
 		x := 40 + f32(i) * 13
@@ -197,7 +232,8 @@ draw_folk_of_all_kinds :: proc(g: ^Game) {
 
 draw_city_hover :: proc(g: ^Game) {
 	c := &g.farm.space.city
-	for k in Spot do if r := spot_place(k); !c.owned[int(k)] && goom.point_in(g.input.mouse, r) {
+	if r := TRAM_CITY; g.at == .City && !c.top.tram && goom.point_in(g.input.mouse, r) do price_o(r.x + 8, r.y + 3, TRAM_COST, g.farm.space.crubels >= TRAM_COST)
+	for k in Spot do if r := spot_place(k); street(k) == g.at && !c.owned[int(k)] && goom.point_in(g.input.mouse, r) {
 		cost := SPOTS_IN_CITY[k].cost
 		price_o(r.x + r.width / 2, r.y + r.height / 2, cost, g.farm.space.crubels >= cost)
 	}
@@ -254,6 +290,7 @@ draw_city_board :: proc(g: ^Game) {
 	}
 	case .Hotel: draw_desk(g)
 	case .Bazaar: draw_trader(g)
+	case .Theatre ..= .Tower: draw_uptown_board(g)
 	}
 	said := City_Said{g = g, room = -1}
 	u := goom.ui_draw(&g.menu, city_look, &said)
@@ -391,6 +428,7 @@ city_look :: proc(p: goom.Part, data: rawptr) {
 		}
 		press_plate(r, p.hot, true)
 		goom.txt("Haggle", r.x + math.floor((r.width - goom.txt_w("Haggle")) / 2), r.y + 4, p.hot ? NIGHT : WHITE)
+	case .Theatre ..= .Tower: uptown_look(said, p)
 	}
 }
 

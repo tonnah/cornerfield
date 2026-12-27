@@ -9,9 +9,7 @@ import rl "vendor:raylib"
 
 // ---------------------------------------------------------------- numbers to balance with
 
-ROCKET_COST :: 1_500_000 // coins, all in all. Everything below is in crubels
-ROCKET_PARTS := [7]int{60_000, 110_000, 170_000, 230_000, 280_000, 310_000, 340_000} // from the fins up; the last one is what it burns
-ROCKET_TOPS := [7]f32{56, 46, 38, 30, 22, 14, 2} // the row of the picture up to which it is done, by parts (art/space.py)
+ROCKET_TOPS := [10]f32{56, 49, 43, 37, 31, 25, 19, 14, 8, 2} // the row of the picture up to which it is done, by parts (art/space.py)
 
 SPACE_CROPS := [7]Crop {
 	{"Moonmoss", 0, 3, 25, 0},
@@ -589,9 +587,18 @@ space_press :: proc(g: ^Game, in_: goom.Input) {
 			ride(g, .City)
 			return
 		}
-		if !spend(g, LIFT_COST) do return
-		s.city.lift = true
+		if !cable_ready(s) {
+			say(g, .No)
+			return
+		}
+		if !spend(g, CABLE_PARTS[s.city.cable]) do return
+		s.city.cable += 1
 		say(g, .Buy)
+		if s.city.cable < len(CABLE_PARTS) {
+			goom.burst(&g.fx, {LIFT_SPACE.x + 11, 62 - f32(s.city.cable) * 10}, 14, 70, ICY, {5, 5})
+			return
+		}
+		s.city.lift = true
 		say(g, .World, wait = .3)
 		goom.burst(&g.fx, {LIFT_SPACE.x + 11, 60}, 30, 90, ICY, {5, 24})
 		return

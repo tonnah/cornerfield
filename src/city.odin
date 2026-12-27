@@ -10,14 +10,17 @@ import rl "vendor:raylib"
 
 // ---------------------------------------------------------------- numbers to balance with (crubels)
 
-LIFT_COST :: 20_000
-
 Spot :: enum {
 	Hotel,
 	Diner,
 	Docks,
 	Museum,
 	Bazaar,
+	Theatre, // from here on in the other street: uptown.odin
+	Clinic,
+	Vault,
+	Embassy,
+	Tower,
 }
 Spot_Info :: struct {
 	name, says: string,
@@ -30,6 +33,11 @@ SPOTS_IN_CITY := [Spot]Spot_Info {
 	.Docks  = {"Docks", "Ships go out and bring things back", 40000, "More ships and room"},
 	.Museum = {"Museum", "Every find makes the city richer", 60000, "Lights: visitors give more"},
 	.Bazaar = {"Bazaar", "Somebody always has something", 100000, "Tea: they stay longer"},
+	.Theatre = {"Theatre", "Read the crowd, pick the act", 200000, "Stage: seats pay more"},
+	.Clinic  = {"Clinic", "Every ill has one cure", 280000, "Nurses: cures pay more"},
+	.Vault    = {"Vault", "What lies here grows", 380000, "Safes: they hold more"},
+	.Embassy = {"Embassy", "Gifts make friends", 480000, "Manners: friends give more"},
+	.Tower   = {"Tower", "Floor by floor", 600000, "Lifts: flats pay more"},
 }
 SPOT_STEPS :: 3
 SPOT_UPS := [SPOT_STEPS]f32{.75, 2, 5} // times what it cost
@@ -105,8 +113,8 @@ KINDS :: 4 // of aliens
 // ---------------------------------------------------------------- places (art/city.py draws them there)
 
 DECK :: 122 // the feet of the buildings
-SPOT_X := [Spot][2]f32{.Hotel = {4, 60}, .Diner = {65, 42}, .Docks = {108, 42}, .Museum = {151, 42}, .Bazaar = {194, 42}} // left, width
-SPOT_TALL := [Spot]f32{.Hotel = 92, .Diner = 44, .Docks = 74, .Museum = 54, .Bazaar = 42}
+SPOT_X := [Spot][2]f32{.Hotel = {4, 60}, .Diner = {65, 42}, .Docks = {108, 42}, .Museum = {151, 42}, .Bazaar = {194, 42}, .Embassy = {5, 42}, .Theatre = {50, 56}, .Tower = {110, 32}, .Clinic = {146, 42}, .Vault = {191, 42}} // left, width
+SPOT_TALL := [Spot]f32{.Hotel = 92, .Diner = 44, .Docks = 74, .Museum = 54, .Bazaar = 42, .Embassy = 56, .Theatre = 60, .Tower = 40, .Clinic = 46, .Vault = 48}
 spot_place :: proc(k: Spot) -> rl.Rectangle {return {SPOT_X[k][0], DECK - SPOT_TALL[k], SPOT_X[k][1], SPOT_TALL[k]}}
 LIFT_CITY :: rl.Rectangle{109, 121, 22, 24}
 LIFT_SPACE :: rl.Rectangle{109, 34, 22, 52} // its foot, and the cable going up
@@ -162,6 +170,7 @@ Trader :: struct {
 // Kept, in Space.
 City :: struct {
 	lift:      bool,
+	cable:     int, // parts of the lift that are done
 	owned:     [len(Spot)]bool,
 	up:        [len(Spot)]int,
 	rooms:     [ROOMS]Room,
@@ -176,6 +185,7 @@ City :: struct {
 	trader_in: f32,
 	boosts:    [len(Ware)]f32, // seconds left of each
 	stayed:    int, // guests so far
+	top:       Uptown,
 }
 
 // Only for show.
@@ -189,9 +199,11 @@ City_Show :: struct {
 	pop:     [len(Spot)]f32,
 	guest:   Guest, // who has just been shown to a room
 	to_room: f32,
+	glad:    struct {kind: int, left: f32}, // somebody cured, or given something
+	sour:    f32, // that was the wrong cure
 }
 
-in_space :: proc(g: ^Game) -> bool {return g.at == .Space || g.at == .City || g.at == .Casino}
+in_space :: proc(g: ^Game) -> bool {return g.at == .Space || in_city(g) || g.at == .Casino}
 
 // ---------------------------------------------------------------- what things come to
 
@@ -199,17 +211,17 @@ spot_level :: proc(c: ^City, k: Spot) -> int {return c.up[int(k)]}
 spot_up_price :: proc(c: ^City, k: Spot) -> (int, bool) {
 	l := spot_level(c, k)
 	if l >= SPOT_STEPS do return 0, false
-	return tidy(f32(SPOTS_IN_CITY[k].cost) * SPOT_UPS[l]), true
+	return tidy(f32(SPOTS_IN_CITY[k].cost) * (street(k) == .Uptown ? UPTOWN_UPS[l] : SPOT_UPS[l])), true
 }
 find_count :: proc(c: ^City) -> (n: int) {
 	for on in c.finds do n += int(on)
 	return
 }
-fame :: proc(c: ^City) -> f32 {return 1 + FIND_GIVES * f32(find_count(c))}
+fame :: proc(c: ^City) -> f32 {return 1 + FIND_GIVES * f32(find_count(c)) + GARDEN_GIVES * f32(floors_of(c, .Garden))}
 tips :: proc(c: ^City) -> f32 {return c.boosts[int(Ware.Tips)] > 0 ? 1.5 : 1}
 
 guest_pays :: proc(c: ^City, q: Guest, room: int) -> int {
-	v := f32(NIGHT_PAYS * q.nights) * BEDS[spot_level(c, .Hotel)] * fame(c) * tips(c)
+	v := f32(NIGHT_PAYS * q.nights) * BEDS[spot_level(c, .Hotel)] * fame(c) * tips(c) * friend_gives(c, .Hotel)
 	if q.vip do v *= VIP_PAYS
 	if int(room_climate(room)) != q.kind - 1 do v *= WRONG_ROOM
 	return tidy(v)
@@ -217,10 +229,10 @@ guest_pays :: proc(c: ^City, q: Guest, room: int) -> int {
 room_done :: proc(r: Room) -> bool {return r.guest.kind > 0 && r.left <= 0}
 order_pays :: proc(s: ^Space, o: Order) -> int {
 	c := &s.city
-	return max(tidy(f32(space_sells(s, o.crop) * o.n) * ORDER_PAYS * KITCHEN[spot_level(c, .Diner)] * fame(c) * tips(c)), 1)
+	return max(tidy(f32(space_sells(s, o.crop) * o.n) * ORDER_PAYS * KITCHEN[spot_level(c, .Diner)] * fame(c) * tips(c) * friend_gives(c, .Diner)), 1)
 }
 order_ready :: proc(o: Order) -> bool {return o.kind > 0 && o.got >= o.n}
-box_pays :: proc(c: ^City) -> f32 {return BOX_PAYS * f32(find_count(c)) * LIGHTS[spot_level(c, .Museum)] * tips(c)}
+box_pays :: proc(c: ^City) -> f32 {return BOX_PAYS * f32(find_count(c)) * LIGHTS[spot_level(c, .Museum)] * tips(c) * friend_gives(c, .Museum)}
 ship_back :: proc(h: Ship) -> bool {return h.to > 0 && h.left <= 0}
 
 // Something there can be taken.
@@ -232,6 +244,7 @@ spot_waits :: proc(c: ^City, k: Spot) -> bool {
 	case .Docks:  for h in c.ships do if ship_back(h) do return true
 	case .Museum: return c.box > 0 && c.box >= box_pays(c) * STORE_SECS * .99
 	case .Bazaar:
+	case .Theatre ..= .Tower: return uptown_waits(c, k)
 	}
 	return false
 }
@@ -244,6 +257,7 @@ spot_asks :: proc(c: ^City, k: Spot) -> bool {
 		for r in c.rooms do if r.open && r.guest.kind == 0 do return true
 	case .Docks:  for h, i in c.ships do if i < ships(c) && h.to == 0 do return true
 	case .Bazaar: return c.trader.kind > 0
+	case .Theatre ..= .Tower: return uptown_asks(c, k)
 	}
 	return false
 }
@@ -260,10 +274,11 @@ city_step :: proc(s: ^Space, dt: f32) {
 	c := &s.city
 	if !c.lift do return
 	for &b in c.boosts do b = max(b - dt, 0)
+	uptown_step(c, dt)
 	if c.owned[int(Spot.Hotel)] {
 		for &r in c.rooms do if r.guest.kind > 0 do r.left = max(r.left - dt, 0)
 		if c.queue[QUEUE - 1].kind == 0 {
-			c.guest_in -= dt
+			c.guest_in -= dt * sooner(c)
 			if c.guest_in <= 0 {
 				c.guest_in = between_secs(GUEST_LEAST, GUEST_MOST)
 				for &q in c.queue do if q.kind == 0 {
@@ -274,7 +289,7 @@ city_step :: proc(s: ^Space, dt: f32) {
 		}
 	}
 	if c.owned[int(Spot.Diner)] {
-		c.order_in -= dt
+		c.order_in -= dt * sooner(c)
 		if c.order_in <= 0 do for &o in c.orders do if o.kind == 0 {
 			best := 0
 			for on, i in s.seeds do if on do best = i
@@ -305,7 +320,7 @@ guest_kind :: proc(c: ^City) -> int {
 ship_home :: proc(c: ^City, h: ^Ship) {
 	t := TRIPS[h.to - 1]
 	h.left = 0
-	h.loot = tidy(f32(t.pays) * (.75 + rand.float32() * .5) * HOLDS_MORE[spot_level(c, .Docks)] * fame(c))
+	h.loot = tidy(f32(t.pays) * (.75 + rand.float32() * .5) * HOLDS_MORE[spot_level(c, .Docks)] * fame(c) * friend_gives(c, .Docks))
 	if rand.float32() < t.finds do h.find = 1 + rand.int_max(len(FINDS))
 }
 
@@ -339,10 +354,12 @@ diner_gets :: proc(c: ^City, crop, n: int) {
 }
 
 city_mend :: proc(c: ^City) {
+	c.cable = c.lift ? len(CABLE_PARTS) : clamp(c.cable, 0, len(CABLE_PARTS) - 1)
 	if !c.lift {
-		c^ = {}
+		c^ = {cable = c.cable}
 		return
 	}
+	uptown_mend(c)
 	for &l in c.up do l = clamp(l, 0, SPOT_STEPS)
 	guest_mend :: proc(q: ^Guest) {
 		if q.kind < 1 || q.kind > KINDS do q^ = {}
@@ -378,6 +395,8 @@ city_live :: proc(g: ^Game, dt: f32) {
 	w.saucer = max(w.saucer - dt * .45, 0)
 	w.sulk = max(w.sulk - dt, 0)
 	w.to_room = max(w.to_room - dt * .8, 0)
+	w.glad.left = max(w.glad.left - dt, 0)
+	w.sour = max(w.sour - dt, 0)
 	here := g.at == .City && g.near > 0
 	n := 0
 	for q in c.queue do n += int(q.kind > 0)
@@ -415,6 +434,7 @@ city_collect :: proc(g: ^Game, k: Spot) -> bool {
 	case .Docks:  for _, i in c.ships do took |= unload(g, i)
 	case .Museum: took = empty_box(g)
 	case .Bazaar:
+	case .Theatre ..= .Tower: took = uptown_collect(g, k)
 	}
 	return took
 }
@@ -485,11 +505,26 @@ ride :: proc(g: ^Game, to: At) {
 
 city_press :: proc(g: ^Game, m: rl.Vector2) {
 	c := &g.farm.space.city
-	if goom.point_in(m, LIFT_CITY) {
+	if g.at == .Uptown {
+		if goom.point_in(m, TRAM_UPTOWN) {
+			ride(g, .City)
+			return
+		}
+	} else if goom.point_in(m, LIFT_CITY) {
 		ride(g, .Space)
 		return
+	} else if goom.point_in(m, TRAM_CITY) {
+		if c.top.tram {
+			ride(g, .Uptown)
+			return
+		}
+		if !spend(g, TRAM_COST) do return
+		c.top.tram = true
+		say(g, .Buy)
+		goom.burst(&g.fx, {TRAM_CITY.x + 11, TRAM_CITY.y + 12}, 26, 90, rl.Color{223, 132, 165, 255}, {10, 8})
+		return
 	}
-	for k in Spot do if goom.point_in(m, spot_place(k)) {
+	for k in Spot do if street(k) == g.at && goom.point_in(m, spot_place(k)) {
 		took := c.owned[int(k)] && city_collect(g, k)
 		if g.open && g.board == .City && g.spot == k && !took {
 			g.open = false
@@ -522,6 +557,7 @@ city_panel :: proc(u: ^goom.Ui, g: ^Game) {
 			c.rooms[0].open, c.rooms[1].open = true, true
 			c.guest_in = 2
 		case .Bazaar: c.trader_in = 5
+		case .Theatre ..= .Tower: uptown_bought(c, k)
 		}
 		g.ct.pop[int(k)] = 1
 		say(g, .Buy)
@@ -570,6 +606,7 @@ city_panel :: proc(u: ^goom.Ui, g: ^Game) {
 		less := goom.ui_button(u, HAGGLE_RECT, "Haggle", tag = 1)
 		if deal do trade(g)
 		else if less do haggle(g)
+	case .Theatre ..= .Tower: uptown_panel(u, g)
 	}
 }
 

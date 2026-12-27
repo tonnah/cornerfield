@@ -3,7 +3,7 @@
 The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
 import json, os, subprocess, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-import animals, casino, city, crops, space, town, world
+import animals, casino, city, uptown, crops, space, town, world
 from kit import strip
 TESSERA = '../../tessera/target/release/tessera.exe'
 os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
@@ -82,7 +82,7 @@ frames('goods', animals.goods())
 frames('cards', animals.cards())
 
 # space
-frames('rocket', [space.rocket(k) for k in range(4)] + [space.rocket_part(y) for y in (46, 38, 30, 22, 14, 2)])
+frames('rocket', [space.rocket(k) for k in range(4)] + [space.rocket_part(y) for y in (49, 43, 37, 31, 25, 19, 14, 8, 2)])
 for n, f in (('planet', space.planet), ('pools', space.pools), ('flora', space.flora)): frames(n, [f(l) for l in range(5)])
 frames('engine', [space.engine(t) for t in range(4)], fps=5)
 frames('homeworld', [space.earth()])
@@ -93,9 +93,12 @@ frames('space_produce', space.produce())
 for f in space.CROPS: frames(f.__name__, space.ages(f), [{'name': n, 'from': i, 'to': i} for i, n in enumerate(AGES)])
 
 # the city over it
-frames('city', [city.deck()])
+frames('city', [city.deck(), city.deck(77)])
 for f in (city.hotel, city.diner, city.docks, city.museum, city.bazaar): frames(f.__name__, [city.ghost(f()), f()])
 for n in ('lift', 'aliens', 'rooms', 'ships', 'trips', 'finds', 'wares'): frames(n, getattr(city, n)())
+
+for f in (uptown.theatre, uptown.clinic, uptown.vault, uptown.embassy, uptown.tower): frames(f.__name__, [city.ghost(f()), f()])
+for n in ('tram', 'acts', 'cures', 'floors'): frames(n, getattr(uptown, n)())
 
 # and the casino under it
 frames('dome', casino.dome()); frames('casino', [casino.room(), casino.felt()])

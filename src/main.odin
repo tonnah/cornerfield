@@ -226,6 +226,14 @@ STAGES := []goom.Stage(Game) {
 	{"space.world", "the engine's panel open", proc(g: ^Game) {spaced(g); show_board(g, .World); g.shop = 1}},
 	{"space.all", "a world brought to life", space_all},
 	{"lift", "coins for the lift, on the planet", proc(g: ^Game) {spaced(g); g.farm.space.crubels = 30000}},
+	{"lift.half", "three parts of it done", proc(g: ^Game) {space_all(g); g.farm.space.city = {cable = 3}}},
+	{"uptown", "the other street, all of it", proc(g: ^Game) {city_all(g); g.at = .Uptown}},
+	{"uptown.new", "nothing bought there yet", proc(g: ^Game) {city_all(g); g.at = .Uptown; c := &g.farm.space.city; c.top = {tram = true}; for k in 5 ..< len(Spot) do c.owned[k], c.up[k] = false, 0}},
+	{"theatre", "its panel open", proc(g: ^Game) {city_all(g); g.at = .Uptown; at_spot(g, .Theatre)}},
+	{"clinic", "", proc(g: ^Game) {city_all(g); g.at = .Uptown; at_spot(g, .Clinic)}},
+	{"vault", "", proc(g: ^Game) {city_all(g); g.at = .Uptown; at_spot(g, .Vault)}},
+	{"embassy", "", proc(g: ^Game) {city_all(g); g.at = .Uptown; at_spot(g, .Embassy)}},
+	{"tower", "", proc(g: ^Game) {city_all(g); g.at = .Uptown; at_spot(g, .Tower)}},
 	{"city.new", "nothing bought there yet", proc(g: ^Game) {spaced(g); g.farm.space.city.lift, g.farm.space.crubels, g.at = true, 90000, .City}},
 	{"city", "three buildings at work", citied},
 	{"city.all", "all of it, and most of the finds", city_all},
@@ -289,7 +297,7 @@ citied :: proc(g: ^Game) {
 	s := &g.farm.space
 	c := &s.city
 	g.at, s.crubels, g.ct = .City, 64000, {}
-	c.lift, c.owned, c.up = true, {true, true, true, false, false}, {1, 0, 1, 0, 0}
+	c.lift, c.owned, c.up = true, {0 = true, 1 = true, 2 = true}, {0 = 1, 2 = 1}
 	for &r, i in c.rooms do r.open = i < 5
 	c.rooms[0] = {true, {1, 2, false}, 0, 690}
 	c.rooms[1] = {true, {2, 3, false}, 70, 1000}
@@ -307,7 +315,9 @@ city_all :: proc(g: ^Game) {
 	c := &s.city
 	s.world, s.crubels = space_world, 840000
 	for l, i in s.world do g.sp.world[i] = f32(l)
-	c.owned, c.up = true, {3, 2, 2, 3, 1}
+	c.owned, c.up = true, {3, 2, 2, 3, 1, 1, 2, 1, 1, 2}
+	c.top = {tram = true, crowd = {1, 1, 4, 1, 2, 4, 1, 3}, bill = {3, 1, 4}, sick = {{2, 1, 0}, {4, 4, 0}, {}}, sick_in = 30, friends = {2, 1, 4, 5}, floors = {1, 1, 2, 3, 1, 2, 0, 0, 0, 0}, rent = 9000}
+	c.top.safes = {{2, 1500, 200000, 28000}, {1, 0, 200000, 8000}, {}}
 	for &r, i in c.rooms do if i > 3 do r = {true, {i % 4 + 1, 2, i == 6}, i == 5 ? 0 : 60 + f32(i) * 8, 2300}
 	for &on, i in c.finds do on = i % 5 != 3
 	c.ships[2] = {}

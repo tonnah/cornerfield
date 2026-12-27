@@ -73,10 +73,11 @@ draw_farm_rocket_marks :: proc(g: ^Game, sun: rl.Color) {
 	}
 	if !goom.point_in(g.input.mouse, ROCKET) || g.placing || on_the_way(g) || g.open && goom.point_in(g.input.mouse, PANEL) do return
 	cost := ROCKET_PARTS[g.farm.parts]
+	draw_done(ROCKET.x + 14, ROCKET.y + 17, farm_done(&g.farm), ROCKET_NEEDS[g.farm.parts])
 	p := money(cost)
-	digits_o(p, ROCKET.x + 17, ROCKET.y + 24, g.farm.coins >= cost ? GOLD : RED)
-	box(ROCKET.x - 1, ROCKET.y + 32, 30, 5, INK)
-	for k in 0 ..< len(ROCKET_PARTS) do box(ROCKET.x + f32(k) * 4, ROCKET.y + 33, 3, 3, k < g.farm.parts ? GREEN : WOOD)
+	digits_o(p, ROCKET.x + 17, ROCKET.y + 24, !rocket_ready(&g.farm) ? STEEL_LIGHT : g.farm.coins >= cost ? GOLD : RED)
+	box(ROCKET.x - 1, ROCKET.y + 32, 31, 5, INK)
+	for k in 0 ..< len(ROCKET_PARTS) do box(ROCKET.x + f32(k) * 3, ROCKET.y + 33, 2, 3, k < g.farm.parts ? GREEN : WOOD)
 	coin(ROCKET.x + 13 - digits_w(p) / 2 - 5, ROCKET.y + 24)
 }
 
@@ -339,7 +340,7 @@ draw_space_face :: proc(g: ^Game) {
 	goom.txt(n, x + 15, y + 5, NIGHT)
 	goom.txt(n, x + 15, y + 4, g.shy > 0 ? RED : WHITE)
 
-	if g.at == .City {
+	if in_city(g) {
 		draw_city_rail(g)
 		return
 	}

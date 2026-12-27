@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  64
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/embassy.png",
+ "layers": [
+  {
+   "name": "embassy",
+   "strip": "parts/embassy.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

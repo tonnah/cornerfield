@@ -1,0 +1,17 @@
+{
+ "size": [
+  16,
+  16
+ ],
+ "fps": 10,
+ "frames": 6,
+ "out": "../assets/cures.png",
+ "layers": [
+  {
+   "name": "cures",
+   "strip": "parts/cures.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

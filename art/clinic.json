@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  54
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/clinic.png",
+ "layers": [
+  {
+   "name": "clinic",
+   "strip": "parts/clinic.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -1,0 +1,17 @@
+{
+ "size": [
+  46,
+  56
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/vault.png",
+ "layers": [
+  {
+   "name": "vault",
+   "strip": "parts/vault.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

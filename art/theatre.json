@@ -1,0 +1,17 @@
+{
+ "size": [
+  60,
+  68
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/theatre.png",
+ "layers": [
+  {
+   "name": "theatre",
+   "strip": "parts/theatre.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -67,7 +67,7 @@ arc :: proc(later: int, levels: ^[dynamic]Level) {
 				if !f.firms[int(k)].owned do offer(&cheap, &what, &name, firm_price(f, k), 600 + int(k), FIRMS[k].name)
 				else do for up, j in FIRMS[k].ups do if cost, more := up_price(f, k, j); more do offer(&cheap, &what, &name, cost, 700 + int(k) * 10 + j, up.name)
 			}
-			if f.parts < len(ROCKET_PARTS) do offer(&cheap, &what, &name, ROCKET_PARTS[f.parts], 800, "Rocket")
+			if rocket_ready(f) do offer(&cheap, &what, &name, ROCKET_PARTS[f.parts], 800, "Rocket")
 			if what < 0 {
 				left_earth = sec
 				break
@@ -90,7 +90,9 @@ arc :: proc(later: int, levels: ^[dynamic]Level) {
 			}
 			case 4: f.pen[what - 400] += 1
 			case 5: f.car = true
-			case 8: f.parts += 1
+			case 8:
+				f.parts += 1
+				log.infof("rocket %d/10 after %d min, %.0f%% of the farm", f.parts, sec / 60, farm_done(f) * 100)
 			case 6: f.firms[what - 600].owned = true
 			case 7: f.firms[(what - 700) / 10].up[(what - 700) % 10] += 1
 			}

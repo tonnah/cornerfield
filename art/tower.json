@@ -1,0 +1,17 @@
+{
+ "size": [
+  36,
+  26
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/tower.png",
+ "layers": [
+  {
+   "name": "tower",
+   "strip": "parts/tower.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

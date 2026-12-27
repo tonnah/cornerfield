@@ -3,8 +3,8 @@ from kit import *
 import world
 W, H, LIP, DECK = world.W, world.H, world.LIP, 122
 
-def deck():
-    rnd = random.Random(31); im = new(W, H)
+def deck(seed=31):
+    rnd = random.Random(seed); im = new(W, H)
     x = 5                                                                                               # the city that goes on behind
     while x < 232:
         w = rnd.randrange(9, 19); mid = 1 - abs(x - 120) / 120; h = int(24 + mid * 26 + rnd.uniform(-9, 14)); top = 106 - h
