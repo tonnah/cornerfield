@@ -1,0 +1,17 @@
+{
+ "size": [
+  81,
+  81
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/wheel.png",
+ "layers": [
+  {
+   "name": "wheel",
+   "strip": "parts/wheel.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

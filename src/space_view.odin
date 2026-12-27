@@ -149,6 +149,7 @@ draw_space :: proc(g: ^Game) {
 		crubel(ENGINE.x + 16, ENGINE.y - 4 - math.abs(math.sin(t * 2.4)) * 3)
 		break
 	}
+	draw_dome(g)
 	draw_lift_foot(g)
 	draw_rocket(g, LANDER, rl.WHITE)
 	draw_exhaust(g, LANDER, goom.mix(DUST, WHITE, .45))
@@ -340,6 +341,10 @@ draw_space_face :: proc(g: ^Game) {
 
 	if g.at == .City {
 		draw_city_rail(g)
+		return
+	}
+	if g.at == .Casino {
+		draw_casino_rail(g)
 		return
 	}
 	box(60, 152, 173, 3, NIGHT)

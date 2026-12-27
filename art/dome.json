@@ -1,0 +1,17 @@
+{
+ "size": [
+  44,
+  40
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/dome.png",
+ "layers": [
+  {
+   "name": "dome",
+   "strip": "parts/dome.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

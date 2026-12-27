@@ -186,6 +186,9 @@ Snd :: enum {
 	World,
 	Bell,
 	Saucer,
+	Card,
+	Chip,
+	Ball,
 }
 
 SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
@@ -259,6 +262,11 @@ Pic :: enum {
 	Trips,
 	Finds,
 	Wares,
+	Dome, // buried, then lit
+	Casino, // the room, then a table from above
+	Tables, // in the order of Table; under a sheet, then not
+	Wheel,
+	Playing, // the cards in their order, then the back
 	Rocket,
 	Planet, // by how good the soil is
 	Pools, // by how much water there is
@@ -322,6 +330,7 @@ Game :: struct {
 	walk:    f32, // seconds since the step into the barn, or into the lift; 0: in neither
 	walk_to: At,
 	ct:      City_Show,
+	cs:      Casino_Show,
 	spot:    Spot, // whose panel it is, in the city
 	fly:     f32, // seconds since the rocket was lit; 0: it stands
 	sp:      Space_Show,
@@ -529,6 +538,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	fly_step(g, dt)
 	space_live(g, dt)
 	city_live(g, dt)
+	casino_live(g, dt)
 	roam_step(g, dt)
 	dog_step(g, dt)
 	raid_step(g, dt)
@@ -572,6 +582,11 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 		panel(&u, g)
 		goom.ui_end(&u)
 		if telling && in_shop && in_.click do g.open = false
+	} else if at_table(g) {
+		u := goom.ui_act(&g.menu, in_, dt)
+		casino_table(&u, g)
+		goom.ui_end(&u)
+		if in_.escape || in_.right do leave_table(g)
 	} else do g.menu, g.asking = {}, false
 	if in_.click && !in_shop do press(g, in_)
 	else if in_.down && g.hold != .None do carry_on(g, in_)
@@ -596,7 +611,8 @@ solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
 		return false
 	}
 	if g.at == .Pasture do return goom.point_in(p, BARN) || p.y >= 72
-	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE) || goom.point_in(p, LIFT_SPACE)
+	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE) || goom.point_in(p, LIFT_SPACE) || goom.point_in(p, DOME)
+	if g.at == .Casino do return p.x > 5 && p.x < W - 5 && p.y > 4
 	if g.at == .City {
 		for k in Spot do if goom.point_in(p, spot_place(k)) do return true
 		return false
@@ -693,6 +709,9 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		return
 	case .City:
 		city_press(g, m)
+		return
+	case .Casino:
+		casino_press(g, m)
 		return
 	}
 	if g.placing {

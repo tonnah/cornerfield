@@ -1,0 +1,15 @@
+// A card slid over felt and put down
+length .3
+loud -27
+room .15 wet .1 dark .5
+
+layer slide
+  air gust .2
+  band 3200>1800 q .8
+  env 0>1@.08>.3@.14>0
+layer flick
+  hit hard .3
+  body wood size .1~.02 ring .1
+  high 900
+  at .09
+  gain .6

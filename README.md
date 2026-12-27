@@ -10,7 +10,7 @@ To look at it without a window, and without touching the save, from this folder:
 
     python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
     python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.half, rocket.ready, space.new, space, space.build, space.world, space.all, lift, city.new, city, city.all, hotel, diner, docks, museum, bazaar, bazaar.buy, star
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.half, rocket.ready, space.new, space, space.build, space.world, space.all, lift, city.new, city, city.all, hotel, diner, docks, museum, bazaar, bazaar.buy, dome, casino, roulette, blackjack, poker, star
     python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
@@ -64,6 +64,14 @@ To look at it without a window, and without touching the save, from this folder:
 - The engine on the right brings the planet to life: air, water, soil and life, four steps each, and each step shows.
 - Every 3 to 6 minutes a star falls; clicking it pays. Only while somebody is there. Raids, choices, break-ins and strikes wait while you are in space.
 
+### The casino
+
+- Half buried on the planet; digging it out costs 2,500 crubels. Roulette is there already, the blackjack and poker tables cost 7,000 and 18,000.
+- The highest stake goes by the best crop you have, from 100 to 20,000, so that luck never outruns the farm. No single bet at roulette brings more than twice that.
+- **Roulette:** one zero, usual pays. **Blackjack:** a fresh pack every hand, the bank stands on 17, a natural pays three for two, doubling on two cards, no splitting.
+- **Poker:** Texas hold'em with fixed bets against two aliens. Each kind plays in its own way, and some faces tell what they hold.
+- Hands wait while you are away or hidden, and are kept in the save; money on a rolling ball is never lost by closing.
+
 ### The city
 
 - On the planet a lift can be finished for 20,000 crubels. It goes up to a city with five buildings to buy; each has three upgrades. Clicking a building takes what waits there and opens its panel.
@@ -88,13 +96,15 @@ To look at it without a window, and without touching the save, from this folder:
 | `src/arc_test.odin` | plays all of it on Earth and lists the levels by the half hour: run it after changing a price |
 | `src/space.odin` | the rocket and the planet; everything to balance is at the top |
 | `src/space_view.odin` | drawing that |
+| `src/casino.odin` | the three games, their odds and limits |
+| `src/casino_view.odin` | drawing them |
 | `src/city.odin` | the city over it; everything to balance is at the top |
 | `src/city_view.odin` | drawing that |
 | `src/weather.odin` | the hours of sun and moon, what the weather does, reading Open-Meteo's answers |
 | `src/net.odin` | asking for them, in the background (Windows' own WinHTTP) |
 | `src/view.odin` | drawing |
 | `src/main.odin` | the `App`: window, saving (`cornerfield.sav`, text next to the exe), the moments to look at |
-| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, `space.py`, `city.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
+| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, `space.py`, `city.py`, `casino.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
 | `art/sheet.py` | captures side by side on a made-up wallpaper |
 | `sounds/*.snd` | recipes, see goomengine's `SOUNDS.md` |
 

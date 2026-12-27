@@ -235,6 +235,15 @@ STAGES := []goom.Stage(Game) {
 	{"museum", "", proc(g: ^Game) {city_all(g); at_spot(g, .Museum)}},
 	{"bazaar", "", proc(g: ^Game) {city_all(g); at_spot(g, .Bazaar)}},
 	{"bazaar.buy", "not bought yet", proc(g: ^Game) {citied(g); at_spot(g, .Bazaar)}},
+	{"dome", "not dug out yet", proc(g: ^Game) {spaced(g); g.farm.space.crubels = 3000}},
+	{"casino", "the room; poker still under its sheet", proc(g: ^Game) {gambling(g, 0); g.farm.space.casino.tables[2] = false}},
+	{"roulette", "", proc(g: ^Game) {
+		gambling(g, 1)
+		g.cs.bets[17], g.cs.bets[45], g.cs.bets[38], g.cs.bets[0] = 100, 500, 125, 25
+		g.farm.space.casino.last = {18, 1, 33, 6, 27, 12, 36, 0, 0, 0}
+	}},
+	{"blackjack", "", proc(g: ^Game) {gambling(g, 2)}},
+	{"poker", "", proc(g: ^Game) {gambling(g, 3)}},
 	{"star", "one has just come down", proc(g: ^Game) {spaced(g); star_fall(g)}},
 	{"farmer.hire", "the stall open, and coins for the first one", proc(g: ^Game) {grown(g); g.open, g.shop = true, 1}},
 }
@@ -262,6 +271,14 @@ spaced :: proc(g: ^Game) {
 	s.picked = {90, 61, 40, 22, 5, 0, 0}
 	for l, i in s.world do g.sp.world[i] = f32(l)
 }
+gambling :: proc(g: ^Game, table: int) {
+	spaced(g)
+	s := &g.farm.space
+	g.at, s.crubels, g.cs = .Casino, 64000, {table = table, chip = 2}
+	s.casino = {open = true, tables = true, won = -1200}
+	for &on, i in s.seeds do on = i < 6
+}
+
 at_spot :: proc(g: ^Game, k: Spot) {
 	g.spot = k
 	show_board(g, .City)

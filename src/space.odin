@@ -155,6 +155,7 @@ Space :: struct {
 	star:    int, // the tile one lies on, counted from 1
 	star_in: f32,
 	city:    City, // city.odin
+	casino:  Casino, // casino.odin
 }
 
 Job :: struct { // what a hive's drone just did
@@ -375,6 +376,7 @@ space_mend :: proc(s: ^Space) {
 	s.star = clamp(s.star, 0, TILES)
 	s.star_in = clamp(s.star_in, 0, STAR_MOST)
 	city_mend(&s.city)
+	casino_mend(s)
 }
 
 // ---------------------------------------------------------------- the flight
@@ -592,6 +594,18 @@ space_press :: proc(g: ^Game, in_: goom.Input) {
 		say(g, .Buy)
 		say(g, .World, wait = .3)
 		goom.burst(&g.fx, {LIFT_SPACE.x + 11, 60}, 30, 90, ICY, {5, 24})
+		return
+	}
+	if goom.point_in(m, DOME) && w.plan == 0 {
+		if s.casino.open {
+			ride(g, .Casino)
+			return
+		}
+		if !spend(g, DIG_COST) do return
+		s.casino.open, s.casino.tables[0] = true, true
+		say(g, .Dig)
+		say(g, .Buy, wait = .2)
+		goom.burst(&g.fx, {DOME.x + 20, DOME.y + 28}, 34, 90, DUST, {18, 8})
 		return
 	}
 	if i < 0 {

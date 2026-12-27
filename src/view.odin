@@ -147,6 +147,7 @@ draw :: proc(g: ^Game, _: ^Art) {
 	case .Pasture: draw_pasture(g, sun, dark)
 	case .Space:   draw_space(g)
 	case .City:    draw_city(g)
+	case .Casino:  draw_casino(g)
 	}
 	draw_face(g)
 	goom.pose_end()

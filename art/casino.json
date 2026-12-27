@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/casino.png",
+ "layers": [
+  {
+   "name": "casino",
+   "strip": "parts/casino.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -191,7 +191,7 @@ City_Show :: struct {
 	to_room: f32,
 }
 
-in_space :: proc(g: ^Game) -> bool {return g.at == .Space || g.at == .City}
+in_space :: proc(g: ^Game) -> bool {return g.at == .Space || g.at == .City || g.at == .Casino}
 
 // ---------------------------------------------------------------- what things come to
 

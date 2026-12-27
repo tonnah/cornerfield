@@ -1,0 +1,13 @@
+// Two clay chips on a stack
+length .3
+loud -27
+room .15 wet .1 dark .4
+
+layer one
+  hit hard .5
+  body stone size .08~.02 ring .15
+layer two
+  hit hard .4
+  body stone size .07~.02 ring .15
+  at .05
+  gain .7

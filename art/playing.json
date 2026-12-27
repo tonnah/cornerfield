@@ -1,0 +1,17 @@
+{
+ "size": [
+  17,
+  23
+ ],
+ "fps": 10,
+ "frames": 53,
+ "out": "../assets/playing.png",
+ "layers": [
+  {
+   "name": "playing",
+   "strip": "parts/playing.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

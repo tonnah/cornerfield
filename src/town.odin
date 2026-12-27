@@ -124,6 +124,7 @@ At :: enum {
 	Pasture, // animals.odin
 	Space, // space.odin
 	City, // city.odin, over that
+	Casino, // casino.odin, under it
 }
 Board :: enum { // what the panel has on it
 	Stall,

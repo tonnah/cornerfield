@@ -283,6 +283,11 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 		land := -1
 		for i in 0 ..< TILES do if land < 0 && frontier(s, i) do land = i
 		if land >= 0 && claim_price(s) < cheap do cheap, what = claim_price(s), 30
+		if city {
+			if !s.casino.open {
+				if DIG_COST < cheap do cheap, what = DIG_COST, 90
+			} else do for k in Table do if !s.casino.tables[int(k)] && TABLES[k].cost < cheap do cheap, what = TABLES[k].cost, 90 + int(k)
+		}
 		if city && !c.lift && LIFT_COST < cheap do cheap, what = LIFT_COST, 40
 		if c.lift do for k in Spot {
 			if !c.owned[int(k)] {
@@ -299,6 +304,9 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 		}
 		if s.crubels < cheap do continue
 		switch {
+		case what >= 90:
+			s.casino.open, s.casino.tables[0], s.casino.tables[what - 90] = true, true, true
+			log.infof("casino, table %d after %d min", what - 90, sec / 60)
 		case what >= 70: c.rooms[what - 70].open = true
 		case what >= 60: c.up[what - 60] += 1
 		case what >= 50:
@@ -326,7 +334,7 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			if what == 6 do last = sec
 		}
 		s.crubels -= cheap
-		name := what == 30 ? "land" : what == 20 ? "building" : what >= 70 ? "room" : what >= 60 ? "city upgrade" : what >= 50 ? "city building" : what == 40 ? "lift" : what >= 10 ? "world" : "crop"
+		name := what >= 90 ? "casino" : what == 30 ? "land" : what == 20 ? "building" : what >= 70 ? "room" : what >= 60 ? "city upgrade" : what >= 50 ? "city building" : what == 40 ? "lift" : what >= 10 ? "world" : "crop"
 		append(&levels, Level{name, sec, cheap})
 	}
 	levels_log(city ? "space and city" : "space alone", levels[:])

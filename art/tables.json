@@ -1,0 +1,17 @@
+{
+ "size": [
+  70,
+  54
+ ],
+ "fps": 10,
+ "frames": 6,
+ "out": "../assets/tables.png",
+ "layers": [
+  {
+   "name": "tables",
+   "strip": "parts/tables.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}
