@@ -1,0 +1,17 @@
+{
+ "size": [
+  20,
+  20
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/world_icons.png",
+ "layers": [
+  {
+   "name": "world_icons",
+   "strip": "parts/world_icons.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

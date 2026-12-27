@@ -1,0 +1,17 @@
+{
+ "size": [
+  240,
+  176
+ ],
+ "fps": 10,
+ "frames": 5,
+ "out": "../assets/flora.png",
+ "layers": [
+  {
+   "name": "flora",
+   "strip": "parts/flora.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

@@ -122,12 +122,14 @@ At :: enum {
 	Farm,
 	Town,
 	Pasture, // animals.odin
+	Space, // space.odin
 }
 Board :: enum { // what the panel has on it
 	Stall,
 	Firm,
 	Choice,
 	Told, // what came of it
+	World, // in space
 }
 
 STREET :: 122 // the feet of the buildings
@@ -192,6 +194,11 @@ car_left :: proc(g: ^Game) -> bool {
 
 // How far down the ground is, 0..1.
 sunk :: proc(g: ^Game) -> f32 {
+	if g.fly > 0 {
+		if g.fly <= GONE || g.fly >= FLY_RISEN do return 0
+		if g.fly < FLY_SUNK do return goom.smooth((g.fly - GONE) / (FLY_SUNK - GONE))
+		return 1 - goom.smooth((g.fly - FLY_SUNK) / (FLY_RISEN - FLY_SUNK))
+	}
 	if g.walk > 0 do return goom.smooth(1 - abs(g.walk / WALK * 2 - 1))
 	if g.trip <= LEFT || g.trip >= RISEN do return 0
 	if g.trip < SUNK do return goom.smooth((g.trip - LEFT) / (SUNK - LEFT))
@@ -385,6 +392,7 @@ town_live :: proc(g: ^Game, dt: f32) {
 	f := &g.farm
 	g.needle = goom.approach(g.needle, f32(f.moral), 3, dt)
 	for &r in g.robbed do r = max(r - dt, 0)
+	if g.at == .Space do return // nobody can ask anything there, nor do any harm here
 	any := false
 	for s in f.firms do any ||= s.owned
 	if !any do return

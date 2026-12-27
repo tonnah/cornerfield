@@ -1,0 +1,21 @@
+// A small star coming down: glass in the air, and a soft thud in the dust
+length 1.9
+loud -26
+room .8 wet .4 dark .4
+
+layer glass
+  hit hard .5
+  body glass size .3~.03 ring .4
+  times 6 every .09 lower .93 late .15
+  env 0>.8@.2>1@.6>0
+layer air
+  air gust .2
+  band 2600>700 q .9
+  env 0>.7@.5>0
+  for .7
+  gain .5
+layer thud
+  hit hard .1
+  body skin size 1.1 ring .15
+  low 300
+  at .75

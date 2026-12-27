@@ -81,12 +81,12 @@ frame :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 // Each frame between the rules and drawing: the window, the save and how loud it is.
 before :: proc(g: ^Game, a: ^Art) {
 	goom.sfx_volume(g.farm.quiet ? 0 : LOUD)
-	goom.bed_volume(!g.farm.quiet && g.near > 0 ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
+	goom.bed_volume(!g.farm.quiet && g.near > 0 && g.at != .Space ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
 	if g.quit do goom.quit()
 	if goom.quiet() do return
 
 	if g.menu.typing != 0 && !rl.IsWindowFocused() && g.input.click do rl.SetWindowFocused() // for the letters
-	goom.desktop_catch(solid(g, g.input.mouse) || g.placing)
+	goom.desktop_catch(solid(g, g.input.mouse) || g.placing || g.sp.plan > 0)
 	if g.hold == .Window && g.input.down do goom.desktop_grab()
 	if c := int(goom.desktop_corner()); c != g.farm.corner && !goom.desktop_grabbed() && !g.placed {
 		g.farm.corner = c
@@ -206,7 +206,60 @@ STAGES := []goom.Stage(Game) {
 	{"fox", "at the fence", proc(g: ^Game) {herded(g); raid_begin(g, .Fox)}},
 	{"coyote", "at the fence, at night, and a dog", proc(g: ^Game) {herded(g); g.farm.pen[2], g.hour = 1, 23; raid_begin(g, .Coyote)}},
 	{"fox.farm", "at the fence, seen from the farm", proc(g: ^Game) {herded(g); g.at = .Farm; raid_begin(g, .Fox)}},
+	{"rocket", "half built behind the hedge, and coins for it", proc(g: ^Game) {grown(g); g.farm.coins = ROCKET_COST + 5000}},
+	{"rocket.ready", "bought, about to be lit", proc(g: ^Game) {grown(g); space_begin(&g.farm.space)}},
+	{"space.new", "just landed, nothing bought", proc(g: ^Game) {grown(g); space_begin(&g.farm.space); g.at = .Space}},
+	{"space", "some buildings, half the crops, a start made on the world", spaced},
+	{"space.build", "the rail turned over, a lamp in hand", proc(g: ^Game) {spaced(g); g.sp.page, g.sp.plan = 1, int(Building.Lamp) + 1}},
+	{"space.world", "the engine's panel open", proc(g: ^Game) {spaced(g); show_board(g, .World); g.shop = 1}},
+	{"space.all", "a world brought to life", space_all},
+	{"star", "one has just come down", proc(g: ^Game) {spaced(g); star_fall(g)}},
 	{"farmer.hire", "the stall open, and coins for the first one", proc(g: ^Game) {grown(g); g.open, g.shop = true, 1}},
+}
+
+spaced :: proc(g: ^Game) {
+	grown(g)
+	s := &g.farm.space
+	space_begin(s)
+	g.at = .Space
+	s.crubels, s.seed, s.world = 5200, 3, {2, 1, 2, 1}
+	for &on, i in s.seeds do on = i < 5
+	for &t, i in s.tiles do t.open ||= i % SP_COLS >= 1 && i % SP_COLS <= 7 && i / SP_COLS >= 1
+	put :: proc(s: ^Space, i: int, k: Building) {s.tiles[i].what = int(k) + 1}
+	put(s, 11, .Mister)
+	put(s, 14, .Lamp)
+	put(s, 20, .Bubble)
+	put(s, 16, .Mine)
+	put(s, 25, .Bubble)
+	put(s, 24, .Home)
+	put(s, 33, .Home)
+	put(s, 31, .Hive)
+	s.tiles[16].till = 1e6
+	r := reaches(s)
+	for &t, i in s.tiles do if t.open && t.what == 0 && r[i].air && i % 7 != 3 do t = {open = true, crop = i * 5 % 7 + 1, grow = i % 3 == 0 ? .55 : i % 4 == 1 ? .3 : 1, wet = i % 5 == 0 ? 0 : .8}
+	s.picked = {90, 61, 40, 22, 5, 0, 0}
+	for l, i in s.world do g.sp.world[i] = f32(l)
+}
+space_all :: proc(g: ^Game) {
+	spaced(g)
+	s := &g.farm.space
+	s.crubels, s.world, s.seed = 1240000, {4, 4, 4, 4}, 6
+	for &on in s.seeds do on = true
+	LAYOUT := [SP_ROWS]string{"m.H.b.w.H", ".lhHl.hmH", "Hw.b..Hl.", "m..lw.hbm"}
+	for &t, i in s.tiles {
+		t = {open = true, crop = i % 7 + 1, grow = 1, wet = 1}
+		what := 0
+		switch LAYOUT[i / SP_COLS][i % SP_COLS] {
+		case 'm': what = int(Building.Mine) + 1
+		case 'H': what = int(Building.Home) + 1
+		case 'b': what = int(Building.Beacon) + 1
+		case 'w': what = int(Building.Mister) + 1
+		case 'l': what = int(Building.Lamp) + 1
+		case 'h': what = int(Building.Hive) + 1
+		}
+		if what > 0 do t.what, t.crop = what, 0
+	}
+	for l, i in s.world do g.sp.world[i] = f32(l)
 }
 
 town_grown :: proc(g: ^Game) {
@@ -253,6 +306,7 @@ grown :: proc(g: ^Game) {
 	f.car, f.firms, f.moral, f.choice, f.heard = true, {}, 0, 0, 0
 	g.at, g.trip, g.board, g.open, g.needle, g.robbed, g.trouble = .Farm, 0, .Stall, false, 0, {}, 0
 	g.fx, g.flyers, g.due = {}, {}, 0
+	f.space, g.sp, g.fly = {}, {}, 0
 	f.herd, f.pen, f.raid_in, g.raid, g.tufts, g.missing, g.walk = {}, {}, 0, {}, {}, 0, 0
 	g.sky, g.air, g.rain, g.flash, g.bolt, g.moon = {}, air_for({}), 0, 0, 0, .5
 	f.coins, f.up, f.seed = 3480, {2, 1, 2, 1, 1, 3, 0}, 4

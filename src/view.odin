@@ -138,29 +138,34 @@ draw :: proc(g: ^Game, _: ^Art) {
 	m := g.input.mouse
 	free := (!g.open || g.board == .Choice) && !g.placing && !on_the_way(g) // the farm answers the mouse
 
-	draw_sky(g, sun, dark)
+	if g.at == .Space do draw_space_sky(g)
+	else do draw_sky(g, sun, dark)
 	goom.pose_begin({}, {0, sunk(g) * (H + 10)}, {1, 1}, 0) // one place goes down, the other comes up
 	switch g.at {
 	case .Farm:    draw_farm(g, sun, dark)
 	case .Town:    draw_town(g, sun, dark)
 	case .Pasture: draw_pasture(g, sun, dark)
+	case .Space:   draw_space(g)
 	}
 	draw_face(g)
 	goom.pose_end()
 
-	draw_rain(g, sun)
+	if g.at != .Space do draw_rain(g, sun)
 	draw_water(g)
 	for y in g.flyers do if y.pay > 0 && y.t > 0 {
 		u := y.t * y.t * (3 - 2 * y.t)
 		to := rl.Vector2{SIGN.x + 12, SIGN.y + 8}
 		p := y.from + (to - y.from) * u - {0, math.sin(u * math.PI) * 34}
-		if y.crop < -1 do pic(.Goods, -2 - y.crop, p.x - 6, p.y - 6)
+		if y.crop >= SPACE_FLYER do pic(.Space_Produce, y.crop - SPACE_FLYER, p.x - 7, p.y - 7)
+		else if y.crop == CRUBEL_FLYER do crubel(p.x - 3, p.y - 3)
+		else if y.crop < -1 do pic(.Goods, -2 - y.crop, p.x - 6, p.y - 6)
 		else if y.crop < 0 do coin(p.x - 2, p.y - 2)
 		else do pic(.Produce, y.crop, p.x - 7, p.y - 7)
 	}
 	draw_fx(g)
 	if free && g.at == .Farm do draw_hover(g)
 	if free && g.at == .Pasture do draw_pasture_hover(g)
+	if free && g.at == .Space do draw_space_hover(g)
 	if g.shop > 0 do draw_shop(g)
 	if g.placing do pic(.Sprinkler, int(t * 10) % 4, m.x - 5, m.y - 11)
 }
@@ -170,6 +175,7 @@ draw_farm :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 	t := g.time
 	m := g.input.mouse
 	white := rl.Fade(sun, g.air.lies)
+	draw_farm_rocket(g, sun)
 	draw_shed(g, sun, white)
 	pic(.Island, int(t * 6) % 8, 0, 0, sun)
 	pic(.Snow_Island, int(t * 6) % 8, 0, 0, white)
@@ -215,6 +221,7 @@ draw_farm :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 		coin(211, 90 - b)
 	}
 
+	draw_farm_rocket_marks(g, sun)
 	draw_life(g, sun, dark)
 	draw_car(g, sun, dark)
 }
@@ -380,6 +387,10 @@ draw_life :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 
 // What hangs on the earth's face: the sign with the coins, and the seeds.
 draw_face :: proc(g: ^Game) {
+	if g.at == .Space {
+		draw_space_face(g)
+		return
+	}
 	f := &g.farm
 	shake := math.round(math.sin(g.shy * 28) * g.shy * 2)
 	b := math.round(math.sin(g.clink * math.PI) * 2)
@@ -609,9 +620,13 @@ draw_shop :: proc(g: ^Game) {
 	s := goom.ease_back(g.shop)
 	goom.pose_begin({PANEL.x + PANEL.width / 2, PANEL.y + PANEL.height}, {}, {1, max(s, .02)}, 0)
 	defer goom.pose_end()
-	board(PANEL.x, PANEL.y, PANEL.width, PANEL.height)
+	if g.at == .Space do plate(PANEL.x, PANEL.y, PANEL.width, PANEL.height)
+	else do board(PANEL.x, PANEL.y, PANEL.width, PANEL.height)
 	switch g.board {
 	case .Stall:
+	case .World:
+		draw_world(g)
+		return
 	case .Firm:
 		draw_firm(g)
 		return

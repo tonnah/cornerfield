@@ -3,7 +3,7 @@
 The results open in Tessera (tessera --anim assets/tree.png). What is saved from there is not overwritten without --force."""
 import json, os, subprocess, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-import animals, crops, town, world
+import animals, crops, space, town, world
 from kit import strip
 TESSERA = '../../tessera/target/release/tessera.exe'
 os.makedirs('parts', exist_ok=True); os.makedirs('../assets', exist_ok=True)
@@ -80,6 +80,17 @@ for f in (animals.fox, animals.coyote): frames(f.__name__, f(), [{'name': 'walk'
 frames('dog', animals.dog(), [{'name': 'idle', 'from': 0, 'to': 1}, {'name': 'run', 'from': 2, 'to': 5}, {'name': 'bark', 'from': 6, 'to': 7}], fps=7)
 frames('goods', animals.goods())
 frames('cards', animals.cards())
+
+# space
+frames('rocket', [space.rocket(k) for k in range(4)])
+for n, f in (('planet', space.planet), ('pools', space.pools), ('flora', space.flora)): frames(n, [f(l) for l in range(5)])
+frames('engine', [space.engine(t) for t in range(4)], fps=5)
+frames('homeworld', [space.earth()])
+for n in ('tiles', 'buildings', 'settler', 'critter'): frames(n, getattr(space, n)())
+frames('space_cards', space.cards())
+frames('world_icons', space.icons())
+frames('space_produce', space.produce())
+for f in space.CROPS: frames(f.__name__, space.ages(f), [{'name': n, 'from': i, 'to': i} for i, n in enumerate(AGES)])
 
 # snow, over pictures that are finished by now
 from PIL import Image

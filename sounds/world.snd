@@ -1,0 +1,21 @@
+// A whole planet taking a breath: deep strings, and wind that was not there before
+length 2.6
+loud -25
+room .9 wet .4 dark .55
+
+layer deep
+  hit hard .15
+  string 98 ring 1.6 bright .3 at .3
+layer fifth
+  hit hard .15
+  string 147 ring 1.6 bright .3 at .3
+  at .18
+layer third
+  hit hard .15
+  string 247 ring 1.5 bright .3 at .25
+  at .36
+layer breath
+  air gust .4
+  band 500>1100@.5>400 q .6
+  env 0>1@.45>0
+  gain .5

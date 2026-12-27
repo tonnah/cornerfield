@@ -154,6 +154,7 @@ Farm :: struct {
 	herd:      [HERD]Beast_State,
 	pen:       [len(Pen_Up)]int,
 	raid_in:   f32, // seconds until somebody comes for them; 0: not known yet
+	space:     Space, // space.odin
 }
 
 Snd :: enum {
@@ -177,6 +178,10 @@ Snd :: enum {
 	Baa,
 	Bark,
 	Howl,
+	Rocket,
+	Build,
+	Star,
+	World,
 }
 
 SOUNDS := [Snd]goom.Sound_Row{} // sounds/plant.snd and so on, all as they are
@@ -237,6 +242,26 @@ Pic :: enum {
 	Pumpkin,
 	Sunflower,
 	Moonflower,
+	Rocket,
+	Planet, // by how good the soil is
+	Pools, // by how much water there is
+	Flora, // by how much lives there
+	Engine,
+	Homeworld,
+	Tiles,
+	Buildings, // in the order of Building
+	Settler,
+	Critter,
+	Space_Cards, // the buildings, then what turns the rail over
+	World_Icons,
+	Space_Produce,
+	Moonmoss, // in the order of SPACE_CROPS
+	Glowcap,
+	Starbean,
+	Prism_Wheat,
+	Void_Melon,
+	Comet_Pepper,
+	Nebula_Rose,
 }
 PICS := [Pic]goom.Pic_Row{}
 crop_pic :: proc(crop: int) -> Pic {return Pic(int(Pic.Radish) + crop)}
@@ -247,11 +272,12 @@ Hold :: enum {
 	Water,
 	Pick,
 	Collect, // in the pasture
+	Carry, // a building, in space
 	Window, // the island itself is being moved
 }
 
 Flyer :: struct {
-	crop: int, // -1: a coin; from -2 down: what a Beast gives
+	crop: int, // -1: a coin; from -2 down: what a Beast gives; CRUBEL_FLYER and up: of space
 	from: rl.Vector2,
 	t:    f32, // 0..1; negative waits
 	pay:  int,
@@ -277,6 +303,8 @@ Game :: struct {
 	at:      At,
 	trip:    f32, // seconds since the car set off; 0: it is parked
 	walk:    f32, // seconds since the step into the barn; 0: not in it
+	fly:     f32, // seconds since the rocket was lit; 0: it stands
+	sp:      Space_Show,
 	roam:    [HERD]Roam,
 	dog:     Dog,
 	raid:    Raid,
@@ -365,6 +393,7 @@ farm_mend :: proc(f: ^Farm) {
 	f.place.n = clamp(f.place.n, 0, len(f.place.name))
 	town_mend(f)
 	herd_mend(f)
+	space_mend(&f.space)
 }
 
 game_init :: proc(g: ^Game, f: Farm) {
@@ -377,6 +406,8 @@ game_init :: proc(g: ^Game, f: Farm) {
 	g.needle = f32(f.moral)
 	for p, i in f.plots do g.damp[i] = p.wet
 	herd_place(g)
+	if f.space.here do g.at = .Space
+	for l, i in f.space.world do g.sp.world[i] = f32(l)
 }
 
 level :: proc(f: ^Farm, u: Upgrade) -> int {return f.up[int(u)]}
@@ -432,6 +463,7 @@ farm_away :: proc(f: ^Farm, secs: i64) {
 	for s in 0 ..< clamp(secs, 0, AWAY_MOST) {
 		if s == FARMER_SHIFT do f.resting = true
 		farm_step(f, &h, 1)
+		space_step(&f.space, 1, s < DRONE_SHIFT)
 	}
 }
 
@@ -470,6 +502,8 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	farm_step(f, &g.hand, dt, raining(g) > .1)
 	trip_step(g, dt)
 	walk_step(g, dt)
+	fly_step(g, dt)
+	space_live(g, dt)
 	roam_step(g, dt)
 	dog_step(g, dt)
 	raid_step(g, dt)
@@ -504,6 +538,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	}
 	hen_step(g, dt)
 
+	if !in_.down && g.hold == .Carry do space_drop(g)
 	if !in_.down && !in_.click do g.hold = .None
 	in_shop := g.open && goom.point_in(in_.mouse, PANEL)
 	if g.open {
@@ -518,6 +553,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	if (in_.escape && !g.menu.busy || in_.right) && !(g.open && g.board == .Choice) {
 		g.placing = false
 		g.open = false
+		g.sp.plan = 0
 	}
 }
 
@@ -535,7 +571,8 @@ solid :: proc(g: ^Game, p: rl.Vector2) -> bool {
 		return false
 	}
 	if g.at == .Pasture do return goom.point_in(p, BARN) || p.y >= 72
-	if goom.point_in(p, SHED) do return true
+	if g.at == .Space do return goom.point_in(p, LANDER) || goom.point_in(p, ENGINE)
+	if goom.point_in(p, SHED) || goom.point_in(p, ROCKET) do return true
 	if p.y >= 68 && p.x > 46 && p.x < 192 do return true
 	if in_oval(p, {31, 47}, 31, 31) do return true
 	return level(&g.farm, .Pump) > 0 && p.x > 195 && p.x < 224 && p.y > 28
@@ -560,6 +597,7 @@ panel :: proc(u: ^goom.Ui, g: ^Game) {
 	case .Stall:  shop(u, g)
 	case .Firm:   firm_panel(u, g)
 	case .Choice: choice_panel(u, g)
+	case .World:  world_panel(u, g)
 	case .Told:
 	}
 }
@@ -567,9 +605,24 @@ panel :: proc(u: ^goom.Ui, g: ^Game) {
 // What is in the stall: run by the rules, and by the drawing (view.odin), which shows a card or a setting by its tag.
 shop :: proc(u: ^goom.Ui, g: ^Game) {
 	f := &g.farm
-	opened := false
 	for up in Upgrade do if goom.ui_button(u, card_rect(up), UPGRADES[up].name, tag = int(up)) do buy(g, up)
+	opened := settings(u, g, true)
+	if !g.asking do return
+	enter := u.acts && u.menu.typing == town_id() && u.in_.enter
+	if goom.ui_text(u, TOWN, "Town", g.town[:], &g.town_n, {take = proc(c: rune) -> rune {return c < ' ' ? 0 : c}}) && g.looking != .Yes do g.looking = .No
+	if opened do u.menu.typing, u.menu.edit = town_id(), goom.text_begin(g.town_n) // after the box saw the click, which was not on it
+	if !enter || g.looking == .Yes do return
+	if strings.trim_space(string(g.town[:g.town_n])) == "" { // the farm is nowhere again
+		f.place, g.sky, g.asking = {}, {}, false
+		g.dirty = true
+	} else do g.looking = .Yes // net.odin sees to it
+}
+
+// The column at the panel's right. True if the line for the town has just been opened.
+settings :: proc(u: ^goom.Ui, g: ^Game, weather: bool) -> (opened: bool) {
+	f := &g.farm
 	for s in Setting {
+		if s == .Weather && !weather do continue
 		if !goom.ui_button(u, setting_rect(s), SETTINGS[s], tag = len(Upgrade) + int(s)) do continue
 		say(g, .Tick)
 		g.dirty = true
@@ -589,15 +642,7 @@ shop :: proc(u: ^goom.Ui, g: ^Game) {
 		case .Off: g.quit = true
 		}
 	}
-	if !g.asking do return
-	enter := u.acts && u.menu.typing == town_id() && u.in_.enter
-	if goom.ui_text(u, TOWN, "Town", g.town[:], &g.town_n, {take = proc(c: rune) -> rune {return c < ' ' ? 0 : c}}) && g.looking != .Yes do g.looking = .No
-	if opened do u.menu.typing, u.menu.edit = town_id(), goom.text_begin(g.town_n) // after the box saw the click, which was not on it
-	if !enter || g.looking == .Yes do return
-	if strings.trim_space(string(g.town[:g.town_n])) == "" { // the farm is nowhere again
-		f.place, g.sky, g.asking = {}, {}, false
-		g.dirty = true
-	} else do g.looking = .Yes // net.odin sees to it
+	return
 }
 
 press :: proc(g: ^Game, in_: goom.Input) {
@@ -611,6 +656,9 @@ press :: proc(g: ^Game, in_: goom.Input) {
 	case .Pasture:
 		if g.open && g.board != .Choice do g.open = false
 		pasture_press(g, in_)
+		return
+	case .Space:
+		space_press(g, in_)
 		return
 	}
 	if g.placing {
@@ -642,6 +690,18 @@ press :: proc(g: ^Game, in_: goom.Input) {
 	}
 	if goom.point_in(m, SHED) {
 		through(g)
+		return
+	}
+	if goom.point_in(m, ROCKET) {
+		if f.space.rocket {
+			launch(g)
+			return
+		}
+		if !pay(g, ROCKET_COST) do return
+		space_begin(&f.space)
+		say(g, .Buy)
+		say(g, .Good, wait = .4)
+		goom.burst(&g.fx, {ROCKET.x + 14, ROCKET.y + 28}, 30, 90, rl.Color{232, 193, 112, 255}, {10, 24})
 		return
 	}
 	if goom.point_in(m, STALL) {
@@ -702,6 +762,10 @@ carry_on :: proc(g: ^Game, in_: goom.Input) {
 		pasture_carry(g, in_)
 		return
 	}
+	if g.at == .Space {
+		space_carry(g, in_)
+		return
+	}
 	f := &g.farm
 	for &p, i in f.plots {
 		if !p.open || !goom.point_in(in_.mouse, plot_rect(i)) do continue
@@ -748,10 +812,11 @@ water :: proc(g: ^Game, i: int) {
 }
 
 // The can over a bed, as loud as `gain`.
-pour :: proc(g: ^Game, i: int, gain: f32) {
+pour :: proc(g: ^Game, i: int, gain: f32) {pour_at(g, plot_middle(i), gain)}
+pour_at :: proc(g: ^Game, at: rl.Vector2, gain: f32) {
 	slot := 0
 	for p, k in g.pours do if p.t < g.pours[slot].t do slot = k
-	g.pours[slot] = {plot_middle(i), 1}
+	g.pours[slot] = {at, 1}
 	if gain > 0 do say(g, .Water, .95 + rand.float32() * .1, gain)
 }
 

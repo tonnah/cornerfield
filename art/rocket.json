@@ -1,0 +1,17 @@
+{
+ "size": [
+  28,
+  72
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/rocket.png",
+ "layers": [
+  {
+   "name": "rocket",
+   "strip": "parts/rocket.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

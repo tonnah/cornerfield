@@ -1,0 +1,17 @@
+{
+ "size": [
+  14,
+  14
+ ],
+ "fps": 10,
+ "frames": 7,
+ "out": "../assets/space_produce.png",
+ "layers": [
+  {
+   "name": "space_produce",
+   "strip": "parts/space_produce.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

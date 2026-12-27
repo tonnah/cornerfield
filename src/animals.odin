@@ -178,7 +178,7 @@ herd_place :: proc(g: ^Game) {
 WALK :: f32(.7) // seconds; the places change half way
 
 through :: proc(g: ^Game) {
-	if g.trip > 0 || g.walk > 0 do return
+	if on_the_way(g) do return
 	g.walk = .001
 	g.placing, g.hold = false, .None
 	if g.board != .Choice do g.open = false
@@ -196,7 +196,7 @@ walk_step :: proc(g: ^Game, dt: f32) {
 	if g.walk >= WALK do g.walk = 0
 }
 
-on_the_way :: proc(g: ^Game) -> bool {return g.trip > 0 || g.walk > 0}
+on_the_way :: proc(g: ^Game) -> bool {return g.trip > 0 || g.walk > 0 || g.fly > 0}
 
 // ---------------------------------------------------------------- the herd's day
 
@@ -308,6 +308,7 @@ raid_begin :: proc(g: ^Game, who: Prowler) {
 raid_step :: proc(g: ^Game, dt: f32) {
 	f := &g.farm
 	r := &g.raid
+	if g.at == .Space do return // they wait until somebody is back
 	for &t in g.tufts do t.t = max(t.t - dt, 0)
 	if g.at == .Pasture do g.missing = 0
 	if r.phase == .None {

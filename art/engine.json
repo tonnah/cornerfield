@@ -1,0 +1,17 @@
+{
+ "size": [
+  38,
+  56
+ ],
+ "fps": 5,
+ "frames": 4,
+ "out": "../assets/engine.png",
+ "layers": [
+  {
+   "name": "engine",
+   "strip": "parts/engine.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

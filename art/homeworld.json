@@ -1,0 +1,17 @@
+{
+ "size": [
+  22,
+  22
+ ],
+ "fps": 10,
+ "frames": 2,
+ "out": "../assets/homeworld.png",
+ "layers": [
+  {
+   "name": "homeworld",
+   "strip": "parts/homeworld.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

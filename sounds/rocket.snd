@@ -1,0 +1,20 @@
+// A small rocket: it catches, shakes, and goes up until it is only air
+length 3.2
+loud -24
+room .6 wet .25 dark .6
+
+layer catch
+  hit hard .3
+  body iron size 1.2 ring .15
+  low 700
+layer fire
+  air gust .6
+  band 240>420@.4>160 q .5
+  drive 1.4
+  env 0>.7@.1>1@.35>.6@.6>0
+  wobble 13 deep .35
+layer crackle
+  grains 70 size 6 hard .4
+  low 1500
+  env 0>.8@.15>.9@.4>0
+  gain .4

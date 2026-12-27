@@ -83,7 +83,7 @@ sky_step :: proc(g: ^Game, dt: f32) {
 			g.bolt = 14 + rand.float32() * 30
 			g.flash = 1
 			g.bolt_x = 60 + rand.float32() * 120
-			if g.near > 0 do say(g, .Thunder, .9 + rand.float32() * .2, .8, wait = .5)
+			if g.near > 0 && g.at != .Space do say(g, .Thunder, .9 + rand.float32() * .2, .8, wait = .5)
 		}
 	}
 	// without a town a cloud comes by now and then

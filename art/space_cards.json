@@ -1,0 +1,17 @@
+{
+ "size": [
+  18,
+  16
+ ],
+ "fps": 10,
+ "frames": 9,
+ "out": "../assets/space_cards.png",
+ "layers": [
+  {
+   "name": "space_cards",
+   "strip": "parts/space_cards.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

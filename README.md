@@ -10,7 +10,7 @@ To look at it without a window, and without touching the save, from this folder:
 
     python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
     python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.ready, space.new, space, space.build, space.world, space.all, star
     python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
@@ -52,6 +52,17 @@ To look at it without a window, and without touching the save, from this folder:
   One click drives off a fox, three a coyote, and what it was dragging gets away. The dog does the same by itself, if it is quick enough.
   Nobody comes while the game is shut, or once the mouse has been away from the farm for 3 minutes.
 
+### Space
+
+- The rocket behind the hedge costs 1.5 million coins. It lands on a dead little planet, where everything begins again from nothing and in other money: crubels.
+  Coins buy nothing there and crubels nothing on the farm. The farm stays and goes on; clicking the rocket flies back.
+- 36 tiles, claimed one by one from the edge of what is claimed. Crops (seven of them) only grow where there is air: next to a bubble, until the whole world has it.
+- The hammer turns the rail over to the buildings: bubble (air), mister (water, twice as far on ice), sun lamp (faster crops), drone hive (picks and replants),
+  mine (best on crystal), home (pays for each of: crops, water, light, another home next door), beacon (crops sell for more). Dragging one moves it, for nothing.
+- The engine on the right brings the planet to life: air, water, soil and life, four steps each, and each step shows.
+- Every 3 to 6 minutes a star falls; clicking it pays. Only while somebody is there. Raids, choices, break-ins and strikes wait while you are in space.
+- With the game shut: crops grow for 8 hours, homes and mines hold 20 minutes' worth, drones work for 20 minutes.
+
 ## Where things are
 
 | | |
@@ -62,11 +73,13 @@ To look at it without a window, and without touching the save, from this folder:
 | `src/town_view.odin` | drawing those |
 | `src/animals.odin` | the pasture: animals, raids, dog; everything to balance is at the top |
 | `src/animals_view.odin` | drawing that |
+| `src/space.odin` | the rocket and the planet; everything to balance is at the top |
+| `src/space_view.odin` | drawing that |
 | `src/weather.odin` | the hours of sun and moon, what the weather does, reading Open-Meteo's answers |
 | `src/net.odin` | asking for them, in the background (Windows' own WinHTTP) |
 | `src/view.odin` | drawing |
 | `src/main.odin` | the `App`: window, saving (`cornerfield.sav`, text next to the exe), the moments to look at |
-| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
+| `art/*.py` | the pictures: `crops.py`, `world.py`, `town.py`, `animals.py`, `space.py`, brushes in `kit.py`; `make.py` draws them and has Tessera build `assets/` |
 | `art/sheet.py` | captures side by side on a made-up wallpaper |
 | `sounds/*.snd` | recipes, see goomengine's `SOUNDS.md` |
 

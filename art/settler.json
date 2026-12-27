@@ -1,0 +1,17 @@
+{
+ "size": [
+  10,
+  13
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/settler.png",
+ "layers": [
+  {
+   "name": "settler",
+   "strip": "parts/settler.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

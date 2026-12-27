@@ -1,0 +1,17 @@
+{
+ "size": [
+  14,
+  12
+ ],
+ "fps": 10,
+ "frames": 4,
+ "out": "../assets/critter.png",
+ "layers": [
+  {
+   "name": "critter",
+   "strip": "parts/critter.png"
+  }
+ ],
+ "clips": [],
+ "keys": []
+}

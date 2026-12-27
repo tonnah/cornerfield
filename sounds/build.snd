@@ -1,0 +1,20 @@
+// Something light and metal set down on dust, and its latch closing
+length .9
+loud -25
+room .35 wet .22 dark .5
+
+layer set
+  hit hard .3
+  body metal size .7~.05 ring .25
+  low 1800
+layer latch
+  hit hard .6
+  body iron size .22~.02 ring .2
+  low 3200
+  at .13
+  gain .6
+layer hum
+  hit hard .2
+  string 294 ring .6 bright .25 at .3
+  at .16
+  gain .6

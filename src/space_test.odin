@@ -1,0 +1,293 @@
+package cornerfield
+
+import "core:log"
+import "core:testing"
+import goom "../../goomengine/goom"
+import rl "vendor:raylib"
+
+@(private = "file")
+fresh :: proc() -> ^Game {
+	g := new(Game)
+	game_init(g, farm_new())
+	g.dry_for = 1e9
+	return g
+}
+@(private = "file")
+landed :: proc() -> ^Game {
+	g := fresh()
+	space_begin(&g.farm.space)
+	g.at = .Space
+	return g
+}
+@(private = "file")
+click :: proc(g: ^Game, m: rl.Vector2) {
+	update(g, .01, goom.Input{mouse = m, down = true, click = true})
+	update(g, .01, goom.Input{mouse = m})
+}
+@(private = "file")
+stay :: proc(g: ^Game, secs: f32) {
+	for _ in 0 ..< int(secs * 20) do update(g, .05, goom.Input{mouse = {120, 170}})
+}
+@(private = "file")
+middle :: proc(r: rl.Rectangle) -> rl.Vector2 {return {r.x + r.width / 2, r.y + r.height / 2}}
+
+@(test)
+test_the_rocket_there_and_back :: proc(t: ^testing.T) {
+	g := fresh()
+	defer free(g)
+	f := &g.farm
+	f.coins = ROCKET_COST - 1
+	click(g, middle(ROCKET))
+	testing.expect(t, !f.space.rocket)
+	f.coins = ROCKET_COST + 7
+	click(g, middle(ROCKET))
+	testing.expect(t, f.space.rocket)
+	testing.expect_value(t, f.coins, 7)
+	testing.expect_value(t, g.at, At.Farm)
+	click(g, middle(ROCKET))
+	stay(g, FLY + .2)
+	testing.expect_value(t, g.at, At.Space)
+	testing.expect_value(t, f.space.crubels, 0) // from nothing again
+	testing.expect_value(t, f.coins, 7) // and the farm is still there
+	again := new(Game) // the game is shut there and opened again
+	defer free(again)
+	game_init(again, f^)
+	testing.expect_value(t, again.at, At.Space)
+	click(g, middle(LANDER))
+	stay(g, FLY + .2)
+	testing.expect_value(t, g.at, At.Farm)
+	testing.expect(t, !f.space.here)
+}
+
+@(test)
+test_two_kinds_of_money :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	g.farm.coins = 1e6
+	click(g, middle(space_card(2))) // coins buy nothing there
+	testing.expect(t, !s.seeds[1])
+	s.crubels = 50
+	click(g, middle(space_card(2)))
+	testing.expect(t, s.seeds[1])
+	testing.expect_value(t, s.crubels, 10)
+	testing.expect_value(t, g.farm.coins, 1000000)
+}
+
+@(test)
+test_sowing_and_reaping_in_space :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	i := FIRST_BUBBLE + 1
+	click(g, tile_middle(i))
+	testing.expect_value(t, s.tiles[i].crop, 1)
+	stay(g, 5)
+	testing.expect_value(t, s.tiles[i].grow, 0) // dry
+	click(g, tile_middle(i))
+	stay(g, SPACE_CROPS[0].secs + 1)
+	testing.expect(t, tile_ripe(s.tiles[i]))
+	click(g, tile_middle(i))
+	testing.expect_value(t, s.crubels, SPACE_CROPS[0].sells)
+}
+
+@(test)
+test_nothing_grows_without_air :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	i := 2 * SP_COLS + 6
+	s.crubels = claim_price(s)
+	click(g, tile_middle(2 * SP_COLS + 8)) // too far off
+	testing.expect(t, !s.tiles[2 * SP_COLS + 8].open)
+	click(g, tile_middle(i))
+	testing.expect(t, s.tiles[i].open)
+	click(g, tile_middle(i))
+	testing.expect_value(t, s.tiles[i].crop, 0)
+	s.world[int(World_Up.Air)] = STEPS_WORLD // until the whole world has it
+	click(g, tile_middle(i))
+	testing.expect_value(t, s.tiles[i].crop, 1)
+}
+
+@(test)
+test_building_and_moving :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	s.crubels = BUILDINGS[.Mine].cost
+	click(g, middle(space_card(0)))
+	click(g, middle(space_card(1 + int(Building.Mine))))
+	a, b := FIRST_BUBBLE - 1, 3 * SP_COLS + 3
+	click(g, tile_middle(a))
+	testing.expect_value(t, s.tiles[a].what, int(Building.Mine) + 1)
+	testing.expect_value(t, s.crubels, 0)
+	testing.expect_value(t, g.sp.plan, 0)
+	stay(g, 60)
+	click(g, tile_middle(a)) // what it dug
+	testing.expect(t, s.crubels >= 14 && s.crubels <= 16)
+	update(g, .01, goom.Input{mouse = tile_middle(a), down = true, click = true})
+	update(g, .01, goom.Input{mouse = tile_middle(b), down = true})
+	update(g, .01, goom.Input{mouse = tile_middle(b)})
+	testing.expect_value(t, s.tiles[a].what, 0)
+	testing.expect_value(t, s.tiles[b].what, int(Building.Mine) + 1)
+}
+
+@(test)
+test_what_stands_next_to_what :: proc(t: ^testing.T) {
+	s: Space
+	space_begin(&s)
+	for &q in s.tiles do q.open = true
+	i := FIRST_BUBBLE - 1
+	s.tiles[i].what = int(Building.Home) + 1
+	alone := tile_pays(&s, i, reaches(&s)[i])
+	s.tiles[i - SP_COLS].what = int(Building.Lamp) + 1
+	s.tiles[i + SP_COLS].what = int(Building.Mister) + 1
+	s.tiles[i - 1].what = int(Building.Home) + 1
+	s.tiles[i + SP_COLS + 1].crop = 1
+	testing.expect_value(t, comfort(reaches(&s)[i]), LIKES)
+	testing.expect_value(t, tile_pays(&s, i, reaches(&s)[i]), alone * (1 + LIKES))
+	s.tiles[FIRST_BUBBLE].what = 0
+	testing.expect_value(t, tile_pays(&s, i, reaches(&s)[i]), 0) // nobody lives without air
+
+	// a mister on ice reaches two tiles
+	s = {}
+	ice := 3 * SP_COLS + 5
+	s.tiles[ice].what = int(Building.Mister) + 1
+	testing.expect(t, reaches(&s)[ice - 2].water)
+	s.tiles[ice].what, s.tiles[ice + 1].what = 0, int(Building.Mister) + 1
+	testing.expect(t, !reaches(&s)[ice - 1].water)
+}
+
+@(test)
+test_drones_pick_and_plant :: proc(t: ^testing.T) {
+	s: Space
+	space_begin(&s)
+	i := FIRST_BUBBLE - 1
+	s.tiles[i].what = int(Building.Hive) + 1
+	s.tiles[i + SP_COLS] = {open = true, crop = 2, grow = 1}
+	did: [TILES]Job
+	for _ in 0 ..< 4 do if did[i].tile == 0 do space_step(&s, 1, true, &did)
+	testing.expect_value(t, did[i].tile, i + SP_COLS + 1)
+	testing.expect_value(t, s.crubels, SPACE_CROPS[1].sells - SPACE_CROPS[1].seed)
+	testing.expect(t, s.tiles[i + SP_COLS].crop == 2 && s.tiles[i + SP_COLS].grow == 0)
+}
+
+@(test)
+test_a_star_comes_down :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	for _ in 0 ..< STAR_MOST * 20 do if s.star == 0 do update(g, .05, goom.Input{mouse = {120, 170}})
+	testing.expect(t, s.star > 0)
+	stay(g, 2)
+	had := s.crubels
+	click(g, tile_middle(s.star - 1))
+	testing.expect_value(t, s.crubels - had, star_pays(s))
+	testing.expect_value(t, s.star, 0)
+	s.star_in, g.about = 5, 0 // none while nobody is there
+	for _ in 0 ..< 2000 do update(g, .1, goom.Input{mouse = {-50, -50}})
+	testing.expect_value(t, s.star, 0)
+}
+
+@(test)
+test_the_farm_waits_for_whoever_is_in_space :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	f := &g.farm
+	f.herd[0].kind = 1
+	f.raid_in, f.ask_in = 1, 1
+	f.firms[0].owned = true
+	stay(g, 30)
+	testing.expect_value(t, g.raid.phase, Raid_Phase.None)
+	testing.expect_value(t, f.choice, 0)
+	testing.expect(t, f.firms[0].till > 30) // but business goes on
+	testing.expect(t, f.herd[0].made > .4)
+}
+
+@(test)
+test_saves_with_and_without_space :: proc(t: ^testing.T) {
+	f := farm_new()
+	testing.expect(t, goom.save_from(string(`{"version":1,"coins":60274,"car":true}`), &f))
+	farm_mend(&f)
+	testing.expect(t, !f.space.rocket && f.coins == 60274)
+	space_begin(&f.space)
+	f.space.crubels, f.space.world[2], f.space.tiles[3] = 77, 9, {what = 3, crop = 2} // not claimed, and one level too many
+	text, ok := goom.save_text(&f)
+	back := farm_new()
+	testing.expect(t, ok && goom.save_from(text, &back))
+	farm_mend(&back)
+	testing.expect_value(t, back.space.crubels, 77)
+	testing.expect_value(t, back.space.world[2], STEPS_WORLD)
+	testing.expect_value(t, back.space.tiles[3], Tile{})
+	testing.expect_value(t, back.space.tiles[FIRST_BUBBLE].what, int(Building.Bubble) + 1)
+}
+
+// Somebody who looks in every few seconds, builds in a fixed order and buys what is cheapest.
+@(test)
+test_space_pace :: proc(t: ^testing.T) {
+	s: Space
+	space_begin(&s)
+	LOOKS :: 6
+	ORDER := [?]Building{.Mine, .Mister, .Bubble, .Lamp, .Mine, .Hive, .Mister, .Home, .Lamp, .Bubble, .Home, .Mister, .Hive, .Home, .Beacon, .Home, .Lamp, .Home, .Beacon, .Home}
+	built, all, last := 0, 0, 0
+	for sec in 0 ..< 40 * 3600 {
+		space_step(&s, 1)
+		if sec % LOOKS != 0 do continue
+		r := reaches(&s)
+		best := 0
+		for c, i in SPACE_CROPS do if s.seeds[i] && s.crubels >= c.seed * 4 do best = i
+		watered := false
+		for &q, i in s.tiles do if q.open {
+			if tile_ripe(q) do space_gather(&s, i)
+			if q.what > 0 {
+				s.crubels += int(q.till)
+				q.till -= f32(int(q.till))
+			} else if q.crop == 0 && r[i].air && s.crubels >= SPACE_CROPS[best].seed {
+				s.crubels -= SPACE_CROPS[best].seed
+				q.crop, q.grow = best + 1, 0
+			}
+			if q.crop > 0 && q.wet <= 0 && !watered {
+				watered = true
+				space_soak(&s, i)
+			}
+		}
+		cheap, what := max(int), -1
+		for c, i in SPACE_CROPS do if !s.seeds[i] && c.open < cheap do cheap, what = c.open, i
+		for u in World_Up do if cost, more := world_price(&s, u); more && cost < cheap do cheap, what = cost, 10 + int(u)
+		if built < len(ORDER) do if cost, _ := building_price(&s, ORDER[built]); cost < cheap do cheap, what = cost, 20
+		land := -1
+		for i in 0 ..< TILES do if land < 0 && frontier(&s, i) do land = i
+		if land >= 0 && claim_price(&s) < cheap do cheap, what = claim_price(&s), 30
+		if what < 0 {
+			all = sec
+			break
+		}
+		if s.crubels < cheap do continue
+		switch {
+		case what == 30: s.tiles[land].open = true
+		case what == 20:
+			k := ORDER[built]
+			spot := -1
+			for q, i in s.tiles do if q.open && q.what == 0 && (r[i].air == (k != .Bubble && k != .Mine)) && spot < 0 do spot = i
+			if spot < 0 do for q, i in s.tiles do if q.open && q.what == 0 && spot < 0 do spot = i
+			if spot < 0 do continue
+			s.tiles[spot] = {open = true, what = int(k) + 1}
+			built += 1
+		case what >= 10:
+			s.world[what - 10] += 1
+			if world_done(&s) % 4 == 0 do log.infof("world %d/16 after %d min", world_done(&s), sec / 60)
+		case:
+			s.seeds[what] = true
+			log.infof("%s after %d min", SPACE_CROPS[what].name, sec / 60)
+			if what == 6 do last = sec
+		}
+		s.crubels -= cheap
+	}
+	night := s
+	for i in 0 ..< AWAY_MOST do space_step(&night, 1, i < DRONE_SHIFT)
+	waits := 0
+	for q in night.tiles do waits += int(q.till)
+	log.infof("everything after %d min; then a night brings %d, and %d wait", all / 60, night.crubels - s.crubels, waits)
+	testing.expect(t, last > 60 * 60)
+	testing.expect(t, all > last && all < 20 * 3600)
+}
