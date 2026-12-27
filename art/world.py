@@ -389,4 +389,6 @@ def icons():
               '..xxxx...\n...xx....\n...xx....\n..xxxx...\n.xxxxxx..\n...x.....\n...x.....\n...x.....', '..xxxx...\n..x..x...\n..x..x...\n..x..x...\n.xxxxxx..\n.........\n.........', '....x....\n.x..x..x.\nx...x...x\nx...x...x\nx.......x\n.x.....x.\n..xxxxx..'):
         im = new(16, 16); rows(im, 0, 0, r, K); out.append(im)
     im = new(16, 16); rows(im, 0, 0, '...x.....\n.x...x...\n...xx....\nx.xxxx.x.\n..xxxxx..\n.xxxxxxx.\nxxxxxxxxx\n.xxxxxxx.', K)     # weather
-    return out + [farmer_icon(), im]                              # 12, 13
+    eye = new(16, 16)
+    rows(eye, 0, 1, '.........\nx.......x\n.x.....x.\n..xxxxx..\n.x..x..x.\nx...x...x', K)                       # an eye that is shut
+    return out + [farmer_icon(), im, eye]                         # 12, 13, 14

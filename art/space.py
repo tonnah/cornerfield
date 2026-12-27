@@ -92,6 +92,15 @@ def flora(l):
 
 # ------------------------------------------------------------ the rocket, the engine, the farm from far away
 
+def rocket_part(top):
+    """the scaffolding, and in it the rocket up to that row (ROCKET_TOPS in src/space.odin)"""
+    im, whole = rocket(0), rocket(1)
+    for y in range(top, 72):
+        for x in range(28):
+            p = at(whole, x, y)
+            if p[3]: put(im, x, y, p)
+    return im
+
 def rocket(k):
     """28x72, standing on row 55. 0 ribs and scaffolding, 1 whole, 2-3 burning"""
     im = new(28, 72); cx = 13.5

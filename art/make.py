@@ -82,7 +82,7 @@ frames('goods', animals.goods())
 frames('cards', animals.cards())
 
 # space
-frames('rocket', [space.rocket(k) for k in range(4)])
+frames('rocket', [space.rocket(k) for k in range(4)] + [space.rocket_part(y) for y in (46, 38, 30, 22, 14, 2)])
 for n, f in (('planet', space.planet), ('pools', space.pools), ('flora', space.flora)): frames(n, [f(l) for l in range(5)])
 frames('engine', [space.engine(t) for t in range(4)], fps=5)
 frames('homeworld', [space.earth()])

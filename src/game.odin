@@ -108,10 +108,11 @@ Setting :: enum {
 	Sound,
 	Pin,
 	Weather,
+	Hide, // hide.odin
 	Off,
 }
-SETTINGS := [Setting]string{.Size = "Size", .Sound = "Sound", .Pin = "On top", .Weather = "Weather", .Off = "Close"}
-setting_rect :: proc(s: Setting) -> rl.Rectangle {return {203, 6 + f32(int(s)) * 13, 13, 13}}
+SETTINGS := [Setting]string{.Size = "Size", .Sound = "Sound", .Pin = "On top", .Weather = "Weather", .Hide = "Hide", .Off = "Close"}
+setting_rect :: proc(s: Setting) -> rl.Rectangle {return {203, 6 + f32(int(s)) * 11, 13, 11}}
 TOWN :: rl.Rectangle{PANEL.x + 8, PANEL.y + 48, 166, 13} // where the town is typed
 
 // ---------------------------------------------------------------- state
@@ -154,6 +155,7 @@ Farm :: struct {
 	herd:      [HERD]Beast_State,
 	pen:       [len(Pen_Up)]int,
 	raid_in:   f32, // seconds until somebody comes for them; 0: not known yet
+	parts:     int, // of the rocket that are done
 	space:     Space, // space.odin
 }
 
@@ -376,6 +378,9 @@ Game :: struct {
 	wage:    f32, // the coin over the farmer's head, 1..0
 	mill:    f32, // turns of the sails
 	quit:    bool,
+	hide:    bool, // asked for
+	hidden:  bool,
+	had:     [2]int, // coins and crubels when it was hidden
 	placed:  bool, // corner or size have changed: main sees to the window
 	dirty:   bool, // worth saving now
 	since:   f32, // seconds since it was saved
@@ -393,6 +398,7 @@ farm_new :: proc() -> (f: Farm) {
 
 // Makes a farm out of a file that may be old, or tampered with, safe to play.
 farm_mend :: proc(f: ^Farm) {
+	f.parts = f.space.rocket ? len(ROCKET_PARTS) : clamp(f.parts, 0, len(ROCKET_PARTS) - 1)
 	f.coins = max(f.coins, 0)
 	f.seeds[0] = true
 	f.seed = clamp(f.seed, 0, len(CROPS) - 1)
@@ -663,6 +669,7 @@ settings :: proc(u: ^goom.Ui, g: ^Game, weather: bool) -> (opened: bool) {
 			if g.looking != .Yes do g.looking = .No
 			g.town, g.town_n = f.place.name, f.place.n
 			opened = g.asking
+		case .Hide: g.hide = true
 		case .Off: g.quit = true
 		}
 	}
@@ -724,9 +731,14 @@ press :: proc(g: ^Game, in_: goom.Input) {
 			launch(g)
 			return
 		}
-		if !pay(g, ROCKET_COST) do return
-		space_begin(&f.space)
+		if !pay(g, ROCKET_PARTS[f.parts]) do return
+		f.parts += 1
 		say(g, .Buy)
+		if f.parts < len(ROCKET_PARTS) {
+			goom.burst(&g.fx, {ROCKET.x + 14, ROCKET.y + ROCKET_TOPS[f.parts]}, 18, 70, rl.Color{232, 193, 112, 255}, {9, 5})
+			return
+		}
+		space_begin(&f.space)
 		say(g, .Good, wait = .4)
 		goom.burst(&g.fx, {ROCKET.x + 14, ROCKET.y + 28}, 30, 90, rl.Color{232, 193, 112, 255}, {10, 24})
 		return

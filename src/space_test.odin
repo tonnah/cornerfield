@@ -36,11 +36,14 @@ test_the_rocket_there_and_back :: proc(t: ^testing.T) {
 	g := fresh()
 	defer free(g)
 	f := &g.farm
-	f.coins = ROCKET_COST - 1
+	f.coins = ROCKET_PARTS[0] - 1
 	click(g, middle(ROCKET))
-	testing.expect(t, !f.space.rocket)
+	testing.expect_value(t, f.parts, 0)
 	f.coins = ROCKET_COST + 7
-	click(g, middle(ROCKET))
+	for _, i in ROCKET_PARTS {
+		testing.expect(t, f.parts == i && !f.space.rocket)
+		click(g, middle(ROCKET))
+	}
 	testing.expect(t, f.space.rocket)
 	testing.expect_value(t, f.coins, 7)
 	testing.expect_value(t, g.at, At.Farm)
@@ -236,6 +239,8 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 	s := &g.farm.space
 	c := &s.city
 	made := 0
+	levels: [dynamic]Level
+	defer delete(levels)
 	space_begin(s)
 	LOOKS :: 6
 	ORDER := [?]Building{.Mine, .Mister, .Bubble, .Lamp, .Mine, .Hive, .Mister, .Home, .Lamp, .Bubble, .Home, .Mister, .Hive, .Home, .Beacon, .Home, .Lamp, .Home, .Beacon, .Home}
@@ -321,7 +326,10 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			if what == 6 do last = sec
 		}
 		s.crubels -= cheap
+		name := what == 30 ? "land" : what == 20 ? "building" : what >= 70 ? "room" : what >= 60 ? "city upgrade" : what >= 50 ? "city building" : what == 40 ? "lift" : what >= 10 ? "world" : "crop"
+		append(&levels, Level{name, sec, cheap})
 	}
+	levels_log(city ? "space and city" : "space alone", levels[:])
 	log.infof("with the city: %v; it made %d", city, made)
 	night := s^
 	for i in 0 ..< AWAY_MOST do space_step(&night, 1, i < DRONE_SHIFT)

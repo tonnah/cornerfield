@@ -10,7 +10,7 @@ To look at it without a window, and without touching the save, from this folder:
 
     python ../goomengine/tools/drive.py "go" "stage night" "wait 30" "shot a" state
     python ../goomengine/tools/drive.py "go" "stage grown" "click stall" ui "click deep_soil" "get farm.up"
-    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.ready, space.new, space, space.build, space.world, space.all, lift, city.new, city, city.all, hotel, diner, docks, museum, bazaar, bazaar.buy, star
+    python ../goomengine/tools/drive.py stages            grown, shop, placing, noon, morning, dusk, night, crescent, cloudy, wet, storm, snow, snow.night, fog, rain, plain, farmer, farmer.asleep, farmer.hire, car, town, town.new, town.night, town.snow, town.firm, town.good, town.bad, choice, pasture, pasture.new, pasture.all, pasture.snow, fox, coyote, fox.farm, rocket, rocket.half, rocket.ready, space.new, space, space.build, space.world, space.all, lift, city.new, city, city.all, hotel, diner, docks, museum, bazaar, bazaar.buy, star
     python ../goomengine/tools/drive.py places            bed0 to bed14, radish to moonflower, stall, farmer; spot0.. with a sprinkler in hand
 
 ## How it plays
@@ -21,7 +21,9 @@ To look at it without a window, and without touching the save, from this folder:
 - The stall has a farmer for hire, who waters; with more lessons picks too (and keeps a fifth of it), then plants the seed in hand, then is twice as quick.
   Clicking the farmer means a rest, or back to work. While the game is shut they do one shift of 20 minutes.
 - The stall sells soil (deep soil, straw, compost) and watering (a bigger can, sprinklers, a wind pump that runs them more often),
-  and has the settings: size, sound, stay on top, close.
+  and has the settings: size, sound, stay on top, hide, close.
+- **Ctrl+Alt+F** hides the farm, whatever program is in front, and brings it back; so does the shut eye in the stall and starting the game again.
+  Hidden it goes on in full (the farmer too, not only one shift), without a sound; raids and break-ins wait. If another program has that key it is K, H or J: the stall says which.
 - Drag the island by its earth or grass to move it to another corner. Clicks on the sky go to whatever is behind.
 - Sun, moon (in its real phase), stars and light follow the clock. The farm goes on growing while the game is shut, up to 8 hours.
 - The stall's weather button takes a town ("Portland, Oregon"). From then on sunrise, sunset, clouds, rain, snow, fog, thunder and wind are that town's,
@@ -54,7 +56,7 @@ To look at it without a window, and without touching the save, from this folder:
 
 ### Space
 
-- The rocket behind the hedge costs 1.5 million coins. It lands on a dead little planet, where everything begins again from nothing and in other money: crubels.
+- The rocket behind the hedge is built in seven parts, 60,000 to 340,000 coins each and 1.5 million in all. It lands on a dead little planet, where everything begins again from nothing and in other money: crubels.
   Coins buy nothing there and crubels nothing on the farm. The farm stays and goes on; clicking the rocket flies back.
 - 36 tiles, claimed one by one from the edge of what is claimed. Crops (seven of them) only grow where there is air: next to a bubble, until the whole world has it.
 - The hammer turns the rail over to the buildings: bubble (air), mister (water, twice as far on ice), sun lamp (faster crops), drone hive (picks and replants),
@@ -82,6 +84,8 @@ To look at it without a window, and without touching the save, from this folder:
 | `src/town_view.odin` | drawing those |
 | `src/animals.odin` | the pasture: animals, raids, dog; everything to balance is at the top |
 | `src/animals_view.odin` | drawing that |
+| `src/hide.odin` | the key that hides it, and time while hidden |
+| `src/arc_test.odin` | plays all of it on Earth and lists the levels by the half hour: run it after changing a price |
 | `src/space.odin` | the rocket and the planet; everything to balance is at the top |
 | `src/space_view.odin` | drawing that |
 | `src/city.odin` | the city over it; everything to balance is at the top |

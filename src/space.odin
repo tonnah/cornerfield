@@ -9,7 +9,9 @@ import rl "vendor:raylib"
 
 // ---------------------------------------------------------------- numbers to balance with
 
-ROCKET_COST :: 1_500_000 // coins. Everything below is in crubels
+ROCKET_COST :: 1_500_000 // coins, all in all. Everything below is in crubels
+ROCKET_PARTS := [7]int{60_000, 110_000, 170_000, 230_000, 280_000, 310_000, 340_000} // from the fins up; the last one is what it burns
+ROCKET_TOPS := [7]f32{56, 46, 38, 30, 22, 14, 2} // the row of the picture up to which it is done, by parts (art/space.py)
 
 SPACE_CROPS := [7]Crop {
 	{"Moonmoss", 0, 3, 25, 0},

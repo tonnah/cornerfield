@@ -648,6 +648,7 @@ draw_shop :: proc(g: ^Game) {
 	goom.ui_end(&u)
 	if g.asking do draw_looking(g)
 	else if said.weather do draw_weather_line(g)
+	else if said.hide do draw_hide_line()
 	else if !said.card do for n, i in g.farm.picked { // what has been brought in so far
 		x := PANEL.x + 12 + f32(i) * 21
 		pic(.Produce, i, x, PANEL.y + 47, n > 0 ? rl.WHITE : {30, 16, 34, 255})
@@ -666,6 +667,12 @@ draw_looking :: proc(g: ^Game) {
 	goom.txt(says, PANEL.x + 8, PANEL.y + 62, g.looking == .No ? WOOD_LIGHT : GOLD)
 }
 
+draw_hide_line :: proc() {
+	key := hide_key()
+	goom.txt(key != "" ? key : "Hide", PANEL.x + 8, PANEL.y + 49, GOLD)
+	goom.txt(key != "" ? "Out of sight, still growing" : "Start it again to come back", PANEL.x + 8, PANEL.y + 60, CREAM)
+}
+
 draw_weather_line :: proc(g: ^Game) {
 	p := &g.farm.place
 	goom.txt(p.known ? string(p.name[:p.n]) : "Weather outside", PANEL.x + 8, PANEL.y + 49, GOLD)
@@ -676,6 +683,7 @@ Said :: struct {
 	g:    ^Game,
 	card: bool, // a card's name stands where the harvest would
 	weather: bool, // the mouse is on the weather's picture
+	hide:    bool, // or on the one that hides it all
 }
 
 shop_look :: proc(p: goom.Part, data: rawptr) {
@@ -694,6 +702,7 @@ shop_look :: proc(p: goom.Part, data: rawptr) {
 		s := Setting(p.tag - len(Upgrade))
 		draw_setting(&said.g.farm, s, p.r, p.hot || s == .Weather && said.g.asking)
 		said.weather ||= p.hot && s == .Weather
+		said.hide ||= p.hot && s == .Hide
 	}
 }
 
@@ -731,7 +740,8 @@ draw_setting :: proc(f: ^Farm, q: Setting, r: rl.Rectangle, over: bool) {
 	case .Sound: i = f.quiet ? 8 : 7
 	case .Pin:   i = f.unpinned ? 10 : 9
 	case .Weather: i = 13
+	case .Hide:  i = 14
 	case .Off:   i = 11
 	}
-	pic(.Icons, i, r.x + 1, r.y + 3, over ? GOLD : CREAM)
+	pic(.Icons, i, r.x + 1, r.y + 2, over ? GOLD : CREAM)
 }

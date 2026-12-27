@@ -308,7 +308,7 @@ raid_begin :: proc(g: ^Game, who: Prowler) {
 raid_step :: proc(g: ^Game, dt: f32) {
 	f := &g.farm
 	r := &g.raid
-	if in_space(g) do return // they wait until somebody is back
+	if in_space(g) || g.hidden do return // they wait until somebody is back
 	for &t in g.tufts do t.t = max(t.t - dt, 0)
 	if g.at == .Pasture do g.missing = 0
 	if r.phase == .None {

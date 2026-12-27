@@ -413,6 +413,7 @@ town_live :: proc(g: ^Game, dt: f32) {
 		if g.told.left <= 0 do g.open = false
 	}
 
+	if g.hidden do return
 	if standing(f) > 1 {
 		g.trouble = 0
 		return

@@ -22,6 +22,7 @@ foreign kernel32 {
 Art :: struct {} // all of it is in PICS
 
 main :: proc() {
+	if hide_begin() do return
 	goom.play(goom.App(Game, Art){
 		config = {title = "Cornerfield", width = W, height = H, window_scale = 2, desktop = true},
 		ink    = INK,
@@ -73,6 +74,11 @@ frame :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 		g.moon = moon_phase(unix_now())
 		net_step(g, dt)
 	}
+	if g.hidden {
+		hidden_frame(g)
+		g.since += rl.GetFrameTime()
+		return
+	}
 	if goom.desktop_grabbed() do in_ = {mouse = in_.mouse, down = true}
 	update(g, dt, in_)
 	g.since += dt
@@ -80,11 +86,19 @@ frame :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 
 // Each frame between the rules and drawing: the window, the save and how loud it is.
 before :: proc(g: ^Game, a: ^Art) {
-	goom.sfx_volume(g.farm.quiet ? 0 : LOUD)
-	goom.bed_volume(!g.farm.quiet && g.near > 0 && !in_space(g) ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
+	if !goom.quiet() do hide_step(g)
+	goom.sfx_volume(g.farm.quiet || g.hidden ? 0 : LOUD)
+	goom.bed_volume(!g.farm.quiet && !g.hidden && g.near > 0 && !in_space(g) ? min(raining(g) * 1.2, 1) * .35 : 0, 0, 1.5)
 	if g.quit do goom.quit()
 	if goom.quiet() do return
 
+	if !g.hidden do window_step(g)
+	if g.dirty && g.since > 2 || g.since > 20 {
+		if save_behind(&g.farm) do g.since, g.dirty = 0, false
+	}
+}
+
+window_step :: proc(g: ^Game) {
 	if g.menu.typing != 0 && !rl.IsWindowFocused() && g.input.click do rl.SetWindowFocused() // for the letters
 	goom.desktop_catch(solid(g, g.input.mouse) || g.placing || g.sp.plan > 0)
 	if g.hold == .Window && g.input.down do goom.desktop_grab()
@@ -93,9 +107,6 @@ before :: proc(g: ^Game, a: ^Art) {
 		g.dirty = true
 	}
 	if g.placed do settle(g)
-	if g.dirty && g.since > 2 || g.since > 20 {
-		if save_behind(&g.farm) do g.since, g.dirty = 0, false
-	}
 }
 
 // Puts the window where the farm says.
@@ -206,7 +217,8 @@ STAGES := []goom.Stage(Game) {
 	{"fox", "at the fence", proc(g: ^Game) {herded(g); raid_begin(g, .Fox)}},
 	{"coyote", "at the fence, at night, and a dog", proc(g: ^Game) {herded(g); g.farm.pen[2], g.hour = 1, 23; raid_begin(g, .Coyote)}},
 	{"fox.farm", "at the fence, seen from the farm", proc(g: ^Game) {herded(g); g.at = .Farm; raid_begin(g, .Fox)}},
-	{"rocket", "half built behind the hedge, and coins for it", proc(g: ^Game) {grown(g); g.farm.coins = ROCKET_COST + 5000}},
+	{"rocket", "nothing but ribs behind the hedge, and coins for all of it", proc(g: ^Game) {grown(g); g.farm.coins = ROCKET_COST + 5000}},
+	{"rocket.half", "four parts of it done", proc(g: ^Game) {grown(g); g.farm.coins, g.farm.parts = 300000, 4}},
 	{"rocket.ready", "bought, about to be lit", proc(g: ^Game) {grown(g); space_begin(&g.farm.space)}},
 	{"space.new", "just landed, nothing bought", proc(g: ^Game) {grown(g); space_begin(&g.farm.space); g.at = .Space}},
 	{"space", "some buildings, half the crops, a start made on the world", spaced},
@@ -354,7 +366,7 @@ grown :: proc(g: ^Game) {
 	f.car, f.firms, f.moral, f.choice, f.heard = true, {}, 0, 0, 0
 	g.at, g.trip, g.board, g.open, g.needle, g.robbed, g.trouble = .Farm, 0, .Stall, false, 0, {}, 0
 	g.fx, g.flyers, g.due = {}, {}, 0
-	f.space, g.sp, g.fly = {}, {}, 0
+	f.space, g.sp, g.fly, f.parts = {}, {}, 0, 0
 	f.herd, f.pen, f.raid_in, g.raid, g.tufts, g.missing, g.walk = {}, {}, 0, {}, {}, 0, 0
 	g.sky, g.air, g.rain, g.flash, g.bolt, g.moon = {}, air_for({}), 0, 0, 0, .5
 	f.coins, f.up, f.seed = 3480, {2, 1, 2, 1, 1, 3, 0}, 4

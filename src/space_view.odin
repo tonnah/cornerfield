@@ -45,7 +45,7 @@ draw_rocket :: proc(g: ^Game, r: rl.Rectangle, tint: rl.Color) {
 	up := math.round(rocket_up(g))
 	burns := g.fly > 0 && (g.fly < GONE || g.fly > FLY_RISEN)
 	shake: f32 = g.fly > 0 && g.fly < LIT + .5 ? math.round(math.sin(g.time * 70)) : 0
-	look := !s.rocket ? 0 : burns ? 2 + int(g.time * 16) % 2 : 1
+	look := !s.rocket ? g.farm.parts == 0 ? 0 : 3 + g.farm.parts : burns ? 2 + int(g.time * 16) % 2 : 1
 	pic(.Rocket, look, r.x + shake, r.y - up - (over ? 1 : 0), over ? rl.WHITE : tint)
 	if burns do glow({r.x + 14, r.y + 58 - up}, 16, AMBER, .8)
 }
@@ -72,8 +72,11 @@ draw_farm_rocket_marks :: proc(g: ^Game, sun: rl.Color) {
 		return
 	}
 	if !goom.point_in(g.input.mouse, ROCKET) || g.placing || on_the_way(g) || g.open && goom.point_in(g.input.mouse, PANEL) do return
-	p := money(ROCKET_COST)
-	digits_o(p, ROCKET.x + 17, ROCKET.y + 24, g.farm.coins >= ROCKET_COST ? GOLD : RED)
+	cost := ROCKET_PARTS[g.farm.parts]
+	p := money(cost)
+	digits_o(p, ROCKET.x + 17, ROCKET.y + 24, g.farm.coins >= cost ? GOLD : RED)
+	box(ROCKET.x - 1, ROCKET.y + 32, 30, 5, INK)
+	for k in 0 ..< len(ROCKET_PARTS) do box(ROCKET.x + f32(k) * 4, ROCKET.y + 33, 3, 3, k < g.farm.parts ? GREEN : WOOD)
 	coin(ROCKET.x + 13 - digits_w(p) / 2 - 5, ROCKET.y + 24)
 }
 
@@ -479,11 +482,12 @@ draw_space_hover :: proc(g: ^Game) {
 World_Said :: struct {
 	g:    ^Game,
 	card: int, // the one under the mouse, or -1
+	hide: bool, // that one is
 }
 
 draw_world :: proc(g: ^Game) {
 	s := &g.farm.space
-	said := World_Said{g, -1}
+	said := World_Said{g = g, card = -1}
 	u := goom.ui_draw(&g.menu, world_look, &said)
 	world_panel(&u, g)
 	goom.ui_end(&u)
@@ -491,6 +495,10 @@ draw_world :: proc(g: ^Game) {
 		k := World_Up(said.card)
 		goom.txt(WORLD_UPS[k].name, PANEL.x + 8, PANEL.y + 49, GOLD)
 		goom.txt(k == .Air && world_level(s, k) == STEPS_WORLD - 1 ? AIR_LAST : WORLD_UPS[k].says, PANEL.x + 8, PANEL.y + 60, CREAM)
+		return
+	}
+	if said.hide {
+		draw_hide_line()
 		return
 	}
 	// how far the world has come
@@ -508,6 +516,7 @@ world_look :: proc(p: goom.Part, data: rawptr) {
 	s := &g.farm.space
 	if p.tag >= len(Upgrade) {
 		draw_setting(&g.farm, Setting(p.tag - len(Upgrade)), p.r, p.hot)
+		said.hide ||= p.hot && p.tag - len(Upgrade) == int(Setting.Hide)
 		return
 	}
 	k := World_Up(p.tag)
