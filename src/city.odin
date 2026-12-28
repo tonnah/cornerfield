@@ -499,7 +499,7 @@ ride :: proc(g: ^Game, to: At) {
 	if on_the_way(g) do return
 	g.walk, g.walk_to = .001, to
 	g.placing, g.hold, g.open = false, .None, false
-	g.sp.plan, g.sp.carry = 0, 0
+	g.sp.plan, g.sp.carry, g.sp.lifted = 0, 0, 0
 	say(g, .World, 1.5, .5)
 }
 

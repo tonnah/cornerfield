@@ -159,6 +159,7 @@ draw_space :: proc(g: ^Game) {
 	if world_level(s, .Air) < STEPS_WORLD do draw_air(r[:], t)
 	for row in 0 ..< SP_ROWS {
 		for c in 0 ..< SP_COLS do draw_standing_thing(g, row * SP_COLS + c)
+		for c in 0 ..< MIST_COLS do if row < MIST_ROWS do draw_mister(g, row * MIST_COLS + c)
 		draw_walkers(g, row)
 	}
 	for q, i in s.tiles do if q.what == int(Building.Hive) + 1 do draw_drone(g, w.drones[i])
@@ -174,7 +175,14 @@ draw_space :: proc(g: ^Game) {
 		if i >= 0 && i != w.carry - 1 do draw_reach(g, i, s.tiles[w.carry - 1].what)
 		pic(.Buildings, s.tiles[w.carry - 1].what - 1, m.x - 12, m.y - 22, rl.Fade(rl.WHITE, .85))
 	}
-	if w.plan > 0 {
+	if w.lifted > 0 || w.plan == int(Building.Mister) + 1 { // in hand, and drawn to the corners
+		c := corner_near(m)
+		if c >= 0 {
+			fits := corner_free(s, c) || c == w.lifted - 1
+			if fits do draw_mist_reach(c)
+			mister_pic(corner_at(c), rl.Fade(fits ? rl.WHITE : RED, .8))
+		} else do mister_pic(m + {0, 5}, rl.Fade(rl.WHITE, .5))
+	} else if w.plan > 0 {
 		i := tile_under(m)
 		if i >= 0 {
 			q := s.tiles[i]
@@ -243,11 +251,6 @@ draw_standing_thing :: proc(g: ^Game, i: int) {
 		if k == .Lamp do glow({mid.x, y + 9}, 15, GOLD, .5 + math.sin(t * 1.7 + f32(i)) * .1)
 		pic(.Buildings, q.what - 1, x, y)
 		#partial switch k {
-		case .Mister: if misting(s) do for d in 0 ..< 18 {
-			u := math.mod(t * 1.3 + f32(d) * .381, 1)
-			a := f32(d) * 2.4
-			box(mid.x + math.cos(a) * u * 22, y + 10 + math.sin(a) * u * 12 + u * 8, 1, 1, rl.Fade(d % 2 == 0 ? WHITE : FOAM, 1 - u * .7))
-		}
 		case .Mine: box(x + 11, y + 8 + math.mod(t * 9 + f32(i), 14), 2, 2, WHITE) // the drill turns
 		case .Beacon:
 			u := math.mod(t * .6 + f32(i) * .3, 1)
@@ -271,6 +274,32 @@ draw_standing_thing :: proc(g: ^Game, i: int) {
 			box(at.x, at.y - n, 1, 1 + n * 2, WHITE)
 		}
 	} else if q.wet <= 0 do drop(mid.x, r.y - (age < 2 ? 1 : 8) + math.round(math.sin(t * 3 + f32(i)) * 1.3))
+}
+
+// Its foot on the point.
+mister_pic :: proc(at: rl.Vector2, tint: rl.Color) {pic(.Buildings, int(Building.Mister), math.round(at.x) - 12, math.round(at.y) - 27, tint)}
+
+draw_mister :: proc(g: ^Game, c: int) {
+	s := &g.farm.space
+	if !s.misters[c] || g.sp.lifted == c + 1 do return
+	at := corner_at(c)
+	goom.place(fmt.tprintf("mister%d", c), {at.x - 5, at.y - 10, 10, 12})
+	squash := math.sin(g.sp.corner_pop[c] * math.PI) * .22
+	posed := squash > .01
+	if posed do goom.pose_begin(at, {}, {1 + squash, 1 - squash}, 0)
+	defer if posed do goom.pose_end()
+	box(at.x - 5, at.y, 11, 2, rl.Fade(NIGHT, .4))
+	mister_pic(at + {0, 1}, rl.WHITE)
+	if !misting(s) do return
+	far: f32 = corner_icy(c) ? 1.6 : 1
+	for d in 0 ..< int(26 * far) {
+		u := math.mod(g.time * 1.3 + f32(d) * .381, 1)
+		a := f32(d) * 2.4
+		box(at.x + math.cos(a) * u * 34 * far, at.y - 10 + math.sin(a) * u * 19 * far + u * 9, 1, 1, rl.Fade(d % 2 == 0 ? WHITE : FOAM, 1 - u * .7))
+	}
+}
+draw_mist_reach :: proc(c: int) {
+	for i in 0 ..< TILES do if mister_wets(c, i) do corners(tile_rect(i), rl.Fade(WATER, .75))
 }
 
 // Settlers, and what has come to live there.
@@ -323,9 +352,8 @@ draw_reach :: proc(g: ^Game, i, what: int) {
 	k := Building(what - 1)
 	corners(tile_rect(i), WHITE)
 	if k == .Mine || k == .Beacon do return
-	far := k == .Mister && ground(i) == .Ice ? 2 : 1
-	c := k == .Mister ? WATER : k == .Lamp || k == .Hive ? GOLD : k == .Home ? PINK : ICY
-	for j in 0 ..< TILES do if j != i && tiles_near(i, j, far) do corners(tile_rect(j), rl.Fade(c, .75))
+	c := k == .Lamp || k == .Hive ? GOLD : k == .Home ? PINK : ICY
+	for j in 0 ..< TILES do if j != i && tiles_near(i, j, 1) do corners(tile_rect(j), rl.Fade(c, .75))
 }
 
 // ---------------------------------------------------------------- the sign, the rail, and what the mouse is over
@@ -416,8 +444,13 @@ draw_space_hover :: proc(g: ^Game) {
 		digits(b, n + 6, 138, GREEN)
 		return
 	}
+	if w.plan > 0 || w.lifted > 0 do return
+	if c := mister_under(s, m); c >= 0 && w.carry == 0 && g.hold == .None {
+		draw_mist_reach(c)
+		return
+	}
 	i := tile_under(m)
-	if i < 0 || w.plan > 0 || w.carry > 0 && tile_under(m) != w.carry - 1 do return
+	if i < 0 || w.carry > 0 && tile_under(m) != w.carry - 1 do return
 	q := s.tiles[i]
 	r := tile_rect(i)
 	near := reaches(s)

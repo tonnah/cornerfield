@@ -210,8 +210,8 @@ def buildings():
             d = math.hypot((x - 11.5) / 8.4, (y - 17) / 8.6)
             if d < 1: put(im, x, y, C['b5'][:3] + (90,) if d < .86 else 'b4')
     line(im, 11, 22, 11, 15, 'g2'); leaf(im, 11, 18, 150, 5, 1.6, 'g1 g3 g4'); leaf(im, 11, 16, 35, 5, 1.6, 'g2 g4 g5'); rect(im, 6, 12, 2, 3, 'k9'); put(im, 8, 11, 'k9'); out.append(outline(im, 'b1'))
-    im = new(24, 30); rect(im, 7, 19, 10, 9, 'b2'); rect(im, 7, 19, 3, 9, 'b3'); rect(im, 15, 19, 2, 9, 'b1'); rect(im, 7, 22, 10, 1, 'b4')          # mister
-    rect(im, 11, 11, 2, 8, 'k6'); rect(im, 5, 10, 14, 2, 'k7'); rect(im, 5, 12, 2, 2, 'k5'); rect(im, 17, 12, 2, 2, 'k5'); ball(im, 11.5, 8, 2, 2, 'b3 b4 b5'); out.append(outline(im, 'b0'))
+    im = new(24, 30); rect(im, 9, 25, 6, 3, 'b2'); rect(im, 9, 25, 2, 3, 'b4'); rect(im, 14, 25, 1, 3, 'b1'); rect(im, 11, 18, 2, 7, 'k6'); rect(im, 12, 18, 1, 7, 'k4')   # mister: small, it stands between the tiles
+    rect(im, 8, 17, 8, 1, 'k8'); rect(im, 8, 18, 1, 1, 'k5'); rect(im, 15, 18, 1, 1, 'k5'); ball(im, 11.5, 15, 1.6, 1.6, 'b3 b4 b5'); out.append(outline(im, 'b0'))
     im = new(24, 30); rect(im, 9, 25, 6, 3, 'k4'); rect(im, 11, 13, 2, 13, 'k6'); rect(im, 12, 13, 1, 13, 'k4')                                   # lamp
     ball(im, 11.5, 8.5, 5.4, 5.2, 'r5 o4 o5 o5'); ball(im, 10, 7, 2, 2, 'k9'); rect(im, 7, 13, 10, 1, 'k5'); rect(im, 9, 2, 6, 1, 'k5'); out.append(outline(im, 'r1'))
     im = new(24, 30)                                                                                                                             # hive
@@ -335,6 +335,7 @@ def cards():
     out = []
     for b in buildings():
         im = new(18, 16); im.paste(b.crop((3, 6, 21, 22)), (0, 0)); out.append(im)
+    out[1] = new(18, 16); out[1].paste(buildings()[1].crop((3, 13, 21, 29)), (0, 0))
     out[2] = new(18, 16); out[2].paste(buildings()[2].crop((3, 1, 21, 17)), (0, 0))
     im = new(18, 16); line(im, 9, 6, 9, 14, 'w4'); line(im, 10, 6, 10, 14, 'w2'); rect(im, 4, 2, 11, 5, 'k7'); rect(im, 4, 5, 11, 2, 'k5'); rect(im, 13, 3, 2, 3, 'k9'); out.append(outline(im, 'k0'))
     im = new(18, 16); leaf(im, 4, 13, 45, 13, 4, 'g1 g3 g4'); out.append(outline(im, 'g0'))

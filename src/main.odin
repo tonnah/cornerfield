@@ -266,7 +266,7 @@ spaced :: proc(g: ^Game) {
 	for &on, i in s.seeds do on = i < 5
 	for &t, i in s.tiles do t.open ||= i % SP_COLS >= 1 && i % SP_COLS <= 7 && i / SP_COLS >= 1
 	put :: proc(s: ^Space, i: int, k: Building) {s.tiles[i].what = int(k) + 1}
-	put(s, 11, .Mister)
+	s.misters[10], s.misters[13] = true, true
 	put(s, 14, .Lamp)
 	put(s, 20, .Bubble)
 	put(s, 16, .Mine)
@@ -333,7 +333,7 @@ space_all :: proc(g: ^Game) {
 	s := &g.farm.space
 	s.crubels, s.world, s.seed = 1240000, {4, 4, 4, 4}, 6
 	for &on in s.seeds do on = true
-	LAYOUT := [SP_ROWS]string{"m.H.b.w.H", ".lhHl.hmH", "Hw.b..Hl.", "m..lw.hbm"}
+	LAYOUT := [SP_ROWS]string{"m.H.b...H", ".lhHl.hmH", "H..b..Hl.", "m..l..hbm"}
 	for &t, i in s.tiles {
 		t = {open = true, crop = i % 7 + 1, grow = 1, wet = 1}
 		what := 0
@@ -341,12 +341,12 @@ space_all :: proc(g: ^Game) {
 		case 'm': what = int(Building.Mine) + 1
 		case 'H': what = int(Building.Home) + 1
 		case 'b': what = int(Building.Beacon) + 1
-		case 'w': what = int(Building.Mister) + 1
 		case 'l': what = int(Building.Lamp) + 1
 		case 'h': what = int(Building.Hive) + 1
 		}
 		if what > 0 do t.what, t.crop = what, 0
 	}
+	for c in ([4]int{1, 6, 16, 20}) do s.misters[c] = true
 	for l, i in s.world do g.sp.world[i] = f32(l)
 }
 

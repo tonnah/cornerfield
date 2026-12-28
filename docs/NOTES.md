@@ -61,7 +61,7 @@ To look at it without a window, and without touching the save, from this folder:
 - The rocket behind the hedge is built in ten parts, 60,000 to 395,000 coins each and 2.5 million in all. Each part also wants more of the farm, town and pasture finished: 60% for the first, 95% for the last. The bar over the rocket shows how far that is, and the car hops when a click is refused and the town still has something to buy. It lands on a dead little planet, where everything begins again from nothing and in other money: crubels.
   Coins buy nothing there and crubels nothing on the farm. The farm stays and goes on; clicking the rocket flies back.
 - 36 tiles, claimed one by one from the edge of what is claimed. Crops (seven of them) only grow where there is air: next to a bubble, until the whole world has it.
-- The hammer turns the rail over to the buildings: bubble (air), mister (water, twice as far on ice), sun lamp (faster crops), drone hive (picks and replants),
+- The hammer turns the rail over to the buildings: bubble (air), mister (water; stands where four tiles meet, and reaches twice as far by ice), sun lamp (faster crops), drone hive (picks and replants),
   mine (best on crystal), home (pays for each of: crops, water, light, another home next door), beacon (crops sell for more). Dragging one moves it, for nothing.
 - The engine on the right brings the planet to life: air, water, soil and life, four steps each, and each step shows.
 - Every 3 to 6 minutes a star falls; clicking it pays. Only while somebody is there. Raids, choices, break-ins and strikes wait while you are in space.

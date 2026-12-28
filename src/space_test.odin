@@ -147,7 +147,7 @@ test_what_stands_next_to_what :: proc(t: ^testing.T) {
 	s.tiles[i].what = int(Building.Home) + 1
 	alone := tile_pays(&s, i, reaches(&s)[i])
 	s.tiles[i - SP_COLS].what = int(Building.Lamp) + 1
-	s.tiles[i + SP_COLS].what = int(Building.Mister) + 1
+	s.misters[2 * MIST_COLS + 2] = true
 	s.tiles[i - 1].what = int(Building.Home) + 1
 	s.tiles[i + SP_COLS + 1].crop = 1
 	testing.expect_value(t, comfort(reaches(&s)[i]), LIKES)
@@ -155,13 +155,61 @@ test_what_stands_next_to_what :: proc(t: ^testing.T) {
 	s.tiles[FIRST_BUBBLE].what = 0
 	testing.expect_value(t, tile_pays(&s, i, reaches(&s)[i]), 0) // nobody lives without air
 
-	// a mister on ice reaches two tiles
-	s = {}
-	ice := 3 * SP_COLS + 5
-	s.tiles[ice].what = int(Building.Mister) + 1
-	testing.expect(t, reaches(&s)[ice - 2].water)
-	s.tiles[ice].what, s.tiles[ice + 1].what = 0, int(Building.Mister) + 1
-	testing.expect(t, !reaches(&s)[ice - 1].water)
+	// a mister waters the four tiles round it and those beside them; one that touches ice, a step more
+	wet :: proc(c: int) -> (n: int) {
+		s: Space
+		s.misters[c] = true
+		for q in reaches(&s) do n += int(q.water)
+		return
+	}
+	testing.expect_value(t, wet(MIST_COLS + 3), 12)
+	testing.expect(t, corner_icy(2 * MIST_COLS + 4) && wet(2 * MIST_COLS + 4) > 12)
+}
+
+@(test)
+test_misters_stand_between_the_tiles :: proc(t: ^testing.T) {
+	g := landed()
+	defer free(g)
+	s := &g.farm.space
+	s.crubels, _ = building_price(s, .Mister)
+	g.sp.page, g.sp.plan = 1, int(Building.Mister) + 1
+	click(g, corner_at(0)) // nothing claimed there
+	testing.expect_value(t, building_count(s, .Mister), 0)
+	a, b := MIST_COLS + 3, MIST_COLS + 4 // both on the bubble's tile
+	click(g, corner_at(a) + {6, 4}) // near enough
+	testing.expect(t, s.misters[a] && s.crubels == 0 && g.sp.plan == 0)
+	for q in s.tiles do testing.expect(t, q.what != int(Building.Mister) + 1)
+	move :: proc(g: ^Game, from, to: rl.Vector2) {
+		update(g, .01, goom.Input{mouse = from, down = true, click = true})
+		update(g, .01, goom.Input{mouse = to, down = true})
+		update(g, .01, goom.Input{mouse = to})
+	}
+	move(g, corner_at(a), corner_at(b))
+	testing.expect(t, !s.misters[a] && s.misters[b])
+	move(g, corner_at(b), {120, 20}) // let go in the sky: it stays
+	testing.expect_value(t, building_count(s, .Mister), 1)
+	testing.expect(t, s.misters[b])
+}
+
+@(test)
+test_old_misters_move_to_a_corner :: proc(t: ^testing.T) {
+	f := farm_new()
+	s := &f.space
+	space_begin(s)
+	for &q in s.tiles do q.open = true
+	olds := [6]int{0, 3, 8, 19, 24, 32}
+	for i in olds do s.tiles[i].what = int(Building.Mister) + 1
+	farm_mend(&f)
+	testing.expect_value(t, building_count(s, .Mister), len(olds))
+	for i in olds {
+		testing.expect_value(t, s.tiles[i].what, 0)
+		near := false
+		for on, c in s.misters do near ||= on && corner_steps(c, i) == 0
+		testing.expect(t, near)
+	}
+	was := s.misters
+	farm_mend(&f)
+	testing.expect_value(t, s.misters, was)
 }
 
 @(test)
@@ -338,6 +386,17 @@ space_pace :: proc(t: ^testing.T, city: bool) {
 			spot := -1
 			for q, i in s.tiles do if q.open && q.what == 0 && (r[i].air == (k != .Bubble && k != .Mine)) && spot < 0 do spot = i
 			if spot < 0 do for q, i in s.tiles do if q.open && q.what == 0 && spot < 0 do spot = i
+			if k == .Mister {
+				best, most := -1, -1
+				for c in 0 ..< CORNERS do if corner_free(s, c) {
+					n := 0
+					for q, i in s.tiles do n += int(q.open && !r[i].water && mister_wets(c, i))
+					if n > most do best, most = c, n
+				}
+				s.misters[best] = true
+				built += 1
+				break
+			}
 			if spot < 0 do continue
 			s.tiles[spot] = {open = true, what = int(k) + 1}
 			built += 1

@@ -37,7 +37,7 @@ Building_Info :: struct {
 }
 BUILDINGS := [Building]Building_Info {
 	.Bubble = {"Bubble", "Air for all around it", 40, 6},
-	.Mister = {"Mister", "Waters around it, twice as far on ice", 60, 6},
+	.Mister = {"Mister", "Waters around it, twice as far by ice", 60, 6},
 	.Lamp   = {"Sun lamp", "Crops around it grow faster", 200, 6},
 	.Hive   = {"Drone hive", "Picks and replants around it", 900, 4},
 	.Mine   = {"Mine", "Digs crubels, best on crystal", 120, 6},
@@ -147,6 +147,7 @@ Space :: struct {
 	seed:    int,
 	world:   [len(World_Up)]int,
 	tiles:   [TILES]Tile,
+	misters: [CORNERS]bool, // mist.odin
 	mist:    f32, // seconds until this one is over
 	bee:     f32, // seconds until the drones do the next thing
 	picked:  [len(SPACE_CROPS)]int,
@@ -170,8 +171,10 @@ Space_Show :: struct {
 	page:   int, // of the rail: 0 seeds, 1 buildings
 	plan:   int, // the building in hand, counted from 1
 	carry:  int, // the tile whose building is being moved, counted from 1
+	lifted: int, // the mister being moved: its corner, counted from 1
 	took:   bool, // the click that lifted it also emptied it
 	pop:    [TILES]f32,
+	corner_pop: [CORNERS]f32,
 	damp:   [TILES]f32,
 	drones: [TILES]Drone,
 	fall:   f32, // of a star, 1..0
@@ -192,6 +195,7 @@ world_done :: proc(s: ^Space) -> (n: int) { // of 16
 	return
 }
 building_count :: proc(s: ^Space, k: Building) -> (n: int) {
+	if k == .Mister do for on in s.misters do n += int(on)
 	for t in s.tiles do n += int(t.what == int(k) + 1)
 	return
 }
@@ -228,10 +232,10 @@ Reach :: struct {
 }
 reaches :: proc(s: ^Space) -> (r: [TILES]Reach) {
 	if world_level(s, .Air) == STEPS_WORLD do for &q in r do q.air = true
+	for on, c in s.misters do if on do for &q, i in r do q.water ||= mister_wets(c, i)
 	for t, i in s.tiles {
 		if t.what == 0 && t.crop == 0 do continue
-		far := t.what == int(Building.Mister) + 1 && ground(i) == .Ice ? 2 : 1
-		for dy in -far ..= far do for dx in -far ..= far {
+		for dy in -1 ..= 1 do for dx in -1 ..= 1 {
 			x, y := i % SP_COLS + dx, i / SP_COLS + dy
 			if x < 0 || y < 0 || x >= SP_COLS || y >= SP_ROWS do continue
 			q := &r[y * SP_COLS + x]
@@ -241,7 +245,6 @@ reaches :: proc(s: ^Space) -> (r: [TILES]Reach) {
 			}
 			#partial switch Building(t.what - 1) {
 			case .Bubble: q.air = true
-			case .Mister: q.water = true
 			case .Lamp:   q.lamps += 1
 			case .Home:   if dx != 0 || dy != 0 do q.home = true
 			}
@@ -369,6 +372,7 @@ space_mend :: proc(s: ^Space) {
 		any ||= t.open
 	}
 	if !any do space_begin(s)
+	misters_mend(s)
 	s.mist = clamp(s.mist, 0, MIST_EVERY + MIST_SECS)
 	s.bee = clamp(s.bee, 0, DRONE_SECS)
 	s.star = clamp(s.star, 0, TILES)
@@ -393,7 +397,7 @@ launch :: proc(g: ^Game) {
 	}
 	g.fly = .001
 	g.placing, g.hold, g.open = false, .None, false // a choice is asked again on the farm
-	g.sp.plan, g.sp.carry = 0, 0
+	g.sp.plan, g.sp.carry, g.sp.lifted = 0, 0, 0
 	say(g, .Rocket)
 }
 
@@ -450,6 +454,7 @@ space_live :: proc(g: ^Game, dt: f32) {
 	space_step(s, dt, true, &did)
 	seen := g.at == .Space
 	for &p in w.pop do p = max(p - dt * 3.5, 0)
+	for &p in w.corner_pop do p = max(p - dt * 3.5, 0)
 	for &d, i in w.damp do d = goom.approach(d, s.tiles[i].wet, 5, dt)
 	for &v, i in w.world do v = seen && !on_the_way(g) ? goom.approach(v, f32(s.world[i]), .9, dt) : v
 	if w.cheer > 0 && seen && int(w.cheer * 4) != int((w.cheer - dt) * 4) {
@@ -580,6 +585,14 @@ space_press :: proc(g: ^Game, in_: goom.Input) {
 		} else do say(g, .Tick)
 		s.seed = k
 		g.dirty = true
+		return
+	}
+	if c := corner_near(m); c >= 0 && w.plan == int(Building.Mister) + 1 {
+		place_mister(g, c)
+		return
+	}
+	if c := mister_under(s, m); c >= 0 && w.plan == 0 {
+		g.hold, w.lifted = .Carry, c + 1
 		return
 	}
 	if goom.point_in(m, LIFT_SPACE) && w.plan == 0 {
@@ -722,6 +735,10 @@ space_carry :: proc(g: ^Game, in_: goom.Input) {
 // The button is up: what was carried stands where it was let go, and what stood there takes its place.
 space_drop :: proc(g: ^Game) {
 	s, w := &g.farm.space, &g.sp
+	if w.lifted > 0 {
+		mister_drop(g)
+		return
+	}
 	from, to := w.carry - 1, tile_under(g.input.mouse)
 	w.carry = 0
 	if from < 0 || to < 0 || !s.tiles[to].open || s.tiles[to].crop > 0 do return

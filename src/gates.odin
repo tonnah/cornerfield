@@ -42,7 +42,7 @@ town_wants :: proc(f: ^Farm) -> bool {
 planet_done :: proc(s: ^Space) -> f32 {
 	first: Space
 	space_begin(&first)
-	have, all, stand := world_done(s), len(World_Up) * STEPS_WORLD, 0
+	have, all, stand := world_done(s), len(World_Up) * STEPS_WORLD, building_count(s, .Mister)
 	for on in s.seeds[1:] do have, all = have + int(on), all + 1
 	for t, i in s.tiles {
 		if !first.tiles[i].open do have, all = have + int(t.open), all + 1

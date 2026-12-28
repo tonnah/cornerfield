@@ -105,7 +105,7 @@ go_hidden :: proc(g: ^Game) {
 	g.had = {g.farm.coins, g.farm.space.crubels}
 	if g.board != .Choice do g.open = false
 	g.placing, g.hold = false, .None
-	g.sp.plan, g.sp.carry = 0, 0
+	g.sp.plan, g.sp.carry, g.sp.lifted = 0, 0, 0
 }
 
 hidden_time :: proc(g: ^Game, secs: f64) {
