@@ -219,6 +219,7 @@ STAGES := []goom.Stage(Game) {
 	{"fox.farm", "at the fence, seen from the farm", proc(g: ^Game) {herded(g); g.at = .Farm; raid_begin(g, .Fox)}},
 	{"rocket", "nothing but ribs behind the hedge, and coins for all of it", proc(g: ^Game) {grown(g); g.farm.coins = ROCKET_COST + 5000}},
 	{"rocket.half", "four parts of it done", proc(g: ^Game) {grown(g); g.farm.coins, g.farm.parts = 300000, 4}},
+	{"rocket.town", "it wants more of the town than there is", rocket_town},
 	{"rocket.ready", "bought, about to be lit", proc(g: ^Game) {grown(g); space_begin(&g.farm.space)}},
 	{"space.new", "just landed, nothing bought", proc(g: ^Game) {grown(g); space_begin(&g.farm.space); g.at = .Space}},
 	{"space", "some buildings, half the crops, a start made on the world", spaced},
@@ -349,6 +350,16 @@ space_all :: proc(g: ^Game) {
 	for l, i in s.world do g.sp.world[i] = f32(l)
 }
 
+rocket_town :: proc(g: ^Game) {
+	grown(g)
+	f := &g.farm
+	f.coins, f.parts, f.seeds, f.ask_in, f.raid_in = 1_800_000, 5, true, 1e6, 1e6
+	for u in Upgrade do f.up[int(u)] = len(UPGRADES[u].prices)
+	for u in Pen_Up do f.pen[int(u)] = len(PEN_UPS[u].prices)
+	for &s in f.spots do s = true
+	for &p in f.plots do p.open = true
+	for &q, i in f.firms do q = {owned = true, up = i == 1 || i == 2 ? 0 : STEPS}
+}
 town_grown :: proc(g: ^Game) {
 	grown(g)
 	f := &g.farm

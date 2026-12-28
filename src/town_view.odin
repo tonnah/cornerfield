@@ -14,8 +14,13 @@ draw_car :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 	r := car_rect(g.at)
 	goom.place("car", r)
 	over := goom.point_in(g.input.mouse, r) && g.trip <= 0 && !g.placing
+	hop: f32
+	if g.at == .Farm && g.trip <= 0 && g.beckon > 0 { // over here: three hops, each lower
+		hop = math.round(math.abs(math.sin(g.beckon * math.PI * 3)) * (2 + g.beckon * 5))
+		glow({p.x + CAR_W / 2, p.y + CAR_H / 2}, 24, GOLD, min(g.beckon * 2, 1))
+	}
 	if !f.car {
-		pic(.Car, 0, p.x, p.y, over ? rl.WHITE : sun)
+		pic(.Car, 0, p.x, p.y - hop, over ? rl.WHITE : sun)
 		if over {
 			digits_o(money(CAR_COST), p.x + 23, p.y + 5, f.coins >= CAR_COST ? GOLD : RED)
 			coin(p.x + 19 - digits_w(money(CAR_COST)) / 2 - 5, p.y + 5)
@@ -24,7 +29,7 @@ draw_car :: proc(g: ^Game, sun: rl.Color, dark: f32) {
 	}
 	look := standing(f) >= 5 ? 2 : standing(f) <= 1 ? 3 : 1
 	rolls := g.trip > 0 && (g.trip < LEFT || g.trip > RISEN)
-	y := p.y - (over ? 1 : 0)
+	y := p.y - (over ? 1 : 0) - hop
 	if rolls && int(g.time * 14) % 3 == 0 do y -= 1
 	left := car_left(g)
 	box(x + 3, p.y + 20, 32, 2, rl.Fade(INK, .35))

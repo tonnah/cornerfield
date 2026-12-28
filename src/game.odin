@@ -62,6 +62,7 @@ KEEPS := [5]f32{1, 1.4, 1.9, 2.6, 3.5} // by Mulch: times DRY_SECS
 TWICE := [5]f32{0, .1, .2, .35, .5} // by Compost: chance of a second one
 EVERY := [5]f32{40, 28, 20, 13, 8} // by Pump: seconds between sprinklings
 DRY_SECS :: 40
+BECKON_SECS :: 1.8
 SPRAY_SECS :: 3
 SPRAY_WETS :: .2 // a second
 RAIN_SECS :: 20
@@ -382,6 +383,7 @@ Game :: struct {
 	due:     int, // coins still flying to the sign: paid already, not counted there yet
 	clink:   f32, // the sign's bounce, 1..0
 	shy:     f32, // the sign's shake when there isn't enough, 1..0
+	beckon:  f32, // the car's hopping when the rocket wants more of the town, 1..0
 	near:    f32, // seconds since the mouse was here, counting down: nothing makes a noise by itself when it's 0
 	pop:     [PLOTS]f32, // squash, 1..0
 	rustle:  [PLOTS]f32,
@@ -538,6 +540,7 @@ update :: proc(g: ^Game, dt: f32, in_: goom.Input) {
 	g.shop = clamp(g.shop + (g.open ? dt : -dt) * 6, 0, 1)
 	g.clink = max(g.clink - dt * 5, 0)
 	g.shy = max(g.shy - dt * 3, 0)
+	g.beckon = max(g.beckon - dt / BECKON_SECS, 0)
 
 	sprayed := spraying(f)
 	sky_step(g, dt)
@@ -761,6 +764,7 @@ press :: proc(g: ^Game, in_: goom.Input) {
 		}
 		if !rocket_ready(f) {
 			say(g, .No)
+			if town_wants(f) do g.beckon = 1
 			return
 		}
 		if !pay(g, ROCKET_PARTS[f.parts]) do return

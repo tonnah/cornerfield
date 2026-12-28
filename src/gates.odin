@@ -29,6 +29,16 @@ farm_done :: proc(f: ^Farm) -> f32 {
 	return f32(have) / f32(all)
 }
 
+// Whether some of what is missing is to be had in town, or is the car that goes there.
+town_wants :: proc(f: ^Farm) -> bool {
+	if !f.car do return true
+	for q in f.firms {
+		if !q.owned do return true
+		for l in q.up do if l < STEPS do return true
+	}
+	return false
+}
+
 planet_done :: proc(s: ^Space) -> f32 {
 	first: Space
 	space_begin(&first)

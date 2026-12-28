@@ -263,3 +263,25 @@ test_uptown_pays :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, pays[0] > 60 && pays[1] > pays[0] * 3)
 }
+
+@(test)
+test_the_car_beckons :: proc(t: ^testing.T) {
+	g := new(Game)
+	defer free(g)
+	game_init(g, farm_new())
+	f := &g.farm
+	finished_farm(f)
+	f.coins, f.parts = 1_000_000, 5
+	f.firms[2].up, f.firms[1].up, f.firms[3].up = 0, 0, 0
+	click(g, middle(ROCKET))
+	testing.expect(t, f.parts == 5 && f.coins == 1_000_000 && g.beckon > .9) // refused, and shown where to go
+	stay(g, BECKON_SECS + .2)
+	testing.expect(t, g.beckon == 0)
+	finished_farm(f)
+	f.seeds, f.up, f.pen = false, 0, 0 // the town has nothing left to give
+	click(g, middle(ROCKET))
+	testing.expect(t, f.parts == 5 && g.beckon == 0)
+	finished_farm(f)
+	click(g, middle(ROCKET))
+	testing.expect(t, f.parts == 6 && g.beckon == 0)
+}
