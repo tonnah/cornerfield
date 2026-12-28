@@ -29,7 +29,7 @@
 <p align="center">
   <img src="docs/rocket.png" alt="Something tall behind the hedge at night" width="720">
   <br>
-  <i>And that thing behind the hedge? You'll see.</i>
+  <i>What's old farmer Joe building near the barn?</i>
 </p>
 
 <br>
